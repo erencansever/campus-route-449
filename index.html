@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f4c5c">
+<title>Campus Route · Group 28 MVP</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root{
+    --ink:#14232b; --muted:#56656d; --bg:#f4f2ed; --card:#ffffff; --line:#dad5ca;
+    --brand:#0f4c5c; --brand-ink:#ffffff; --accent:#e36414;
+    --ok:#2a7f62; --warn:#b7791f; --bad:#b42318; --loud:#6d28d9;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);
+       display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+  header{background:var(--brand);color:var(--brand-ink);padding:10px 14px calc(8px) ;display:flex;align-items:center;gap:10px;flex:0 0 auto}
+  header h1{font-size:17px;margin:0;flex:1}
+  header .mode{font-size:12px;background:rgba(255,255,255,.18);padding:3px 8px;border-radius:99px;white-space:nowrap}
+  .iconbtn{background:none;border:0;color:inherit;font-size:22px;min-width:44px;min-height:44px;cursor:pointer}
+  nav.steps{display:flex;background:#0b3a46;color:#cfe3e8;font-size:12px;flex:0 0 auto}
+  nav.steps span{flex:1;text-align:center;padding:6px 2px;border-bottom:3px solid transparent}
+  nav.steps span[aria-current="step"]{color:#fff;border-color:var(--accent);font-weight:600}
+  #mapWrap{flex:0 0 40vh;position:relative;border-bottom:1px solid var(--line)}
+  #map{position:absolute;inset:0;background:#e8e4da}
+  main{flex:1 1 auto;overflow-y:auto;padding:14px 14px 28px}
+  h2{font-size:20px;margin:4px 0 12px}
+  h2:focus{outline:none}
+  h3{font-size:15px;margin:16px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  label.field{display:block;margin-bottom:10px;font-weight:600}
+  select,input[type=text],input[type=number]{width:100%;min-height:48px;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);margin-top:4px}
+  .chips{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .chip{position:relative}
+  .chip input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+  .chip span{display:flex;align-items:center;gap:8px;min-height:56px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:#fff;font-weight:600}
+  .chip span::before{content:"";width:20px;height:20px;border-radius:6px;border:2px solid var(--muted);flex:0 0 auto}
+  .chip input:checked + span{border-color:var(--brand);background:#e3f0f2}
+  .chip input:checked + span::before{background:var(--brand);border-color:var(--brand);box-shadow:inset 0 0 0 3px #fff}
+  .chip input:focus-visible + span{outline:3px solid var(--accent);outline-offset:2px}
+  button.primary,button.secondary,button.ghost{display:block;width:100%;min-height:52px;font-size:17px;font-weight:700;border-radius:12px;border:0;cursor:pointer;margin-top:14px}
+  button.primary{background:var(--brand);color:#fff}
+  button.secondary{background:#fff;color:var(--brand);border:2px solid var(--brand)}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:600}
+  button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .row{display:flex;gap:10px}
+  .row > *{flex:1}
+  .note{font-size:13px;color:var(--muted)}
+  .warnbox{background:#fff4e5;border:1px solid #f0c48a;border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+  .card{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px;cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit}
+  .card[aria-pressed="true"]{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand) inset}
+  .card .title{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:18px}
+  .card .tag{font-size:12px;font-weight:700;color:#fff;background:var(--ok);padding:2px 8px;border-radius:99px}
+  .card .tag.short{background:var(--muted)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 6px}
+  .stat{background:var(--bg);border-radius:8px;padding:6px;text-align:center;font-size:12px;color:var(--muted)}
+  .stat b{display:block;font-size:16px;color:var(--ink)}
+  .stat.bad b{color:var(--bad)} .stat.warn b{color:var(--warn)} .stat.loud b{color:var(--loud)}
+  .why{margin:6px 0 0;padding-left:18px;font-size:14px}
+  .why li{margin:2px 0}
+  .instr{display:flex;gap:14px;align-items:center;background:var(--brand);color:#fff;border-radius:16px;padding:14px 16px;transition:transform .15s}
+  .instr.flash{transform:scale(1.03);background:var(--accent)}
+  .instr.off{background:var(--bad)}
+  .arrow{font-size:52px;line-height:1;width:60px;text-align:center}
+  .instr-main{font-size:22px;font-weight:800}
+  .instr-sub{font-size:14px;opacity:.9}
+  .cue-badge{margin-top:8px;font-size:14px;font-weight:700;color:var(--accent)}
+  .nav-meta{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin:10px 0 0}
+  .sim{margin-top:14px;padding:10px;border:1px dashed var(--line);border-radius:12px}
+  .sim .row button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:14px;cursor:pointer}
+  .sim .row button[aria-pressed="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
+  details{margin-top:14px;font-size:13px}
+  details ol{padding-left:18px;max-height:180px;overflow:auto}
+  .rating{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .rating button,.suit button{min-height:48px;border:2px solid var(--line);background:#fff;border-radius:10px;font-size:17px;font-weight:700;cursor:pointer}
+  .rating button[aria-pressed="true"],.suit button[aria-pressed="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .suit{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .scale-labels{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+  .big-ok{font-size:64px;text-align:center;margin:10px 0 0}
+  dialog{border:0;border-radius:16px;padding:16px;width:min(92vw,460px);max-height:88dvh;overflow:auto}
+  dialog::backdrop{background:rgba(10,20,25,.55)}
+  dialog h2{margin-top:0}
+  .patterns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .patterns button{min-height:48px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600;cursor:pointer}
+  #photoPreview{max-width:100%;border-radius:10px;margin-top:8px}
+  #qrVideo{width:100%;border-radius:10px;background:#000;margin-top:8px}
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#14232b;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;z-index:2000;opacity:0;pointer-events:none;transition:opacity .2s}
+  #toast.show{opacity:1}
+  .legend{background:rgba(255,255,255,.92);padding:6px 8px;border-radius:8px;font-size:11px;line-height:1.5}
+  .legend i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:4px}
+  .lbl{background:none;border:0;box-shadow:none;font-weight:700;font-size:11px;color:var(--ink)}
+  .lbl::before{display:none}
+  .ed-pin{background:none;border:0}
+  .ed-pin span{display:block;width:22px;height:22px;border-radius:50%;background:#e36414;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+  .ed-pin.sel span{background:#2563eb;transform:scale(1.25)}
+  .filebtn{display:flex;align-items:center;justify-content:center;min-height:52px;font-size:17px;font-weight:700;border-radius:12px;background:#fff;color:var(--brand);border:2px solid var(--brand);margin-top:14px;cursor:pointer}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Campus Route</h1>
+  <span id="modeBadge" class="mode">Barrier-aware</span>
+  <button id="btnSettings" class="iconbtn" aria-label="Study settings">⚙</button>
+</header>
+<nav class="steps" aria-label="Progress">
+  <span data-step="prefs">1 Preferences</span><span data-step="compare">2 Compare</span>
+  <span data-step="nav">3 Navigate</span><span data-step="arrive">4 Arrive</span>
+</nav>
+<div id="mapWrap" hidden><div id="map" role="img" aria-label="Map of the campus zone with routes"></div></div>
+
+<main>
+  <!-- 1 · PREFERENCES -->
+  <section id="s-prefs" class="screen" aria-labelledby="h-prefs">
+    <h2 id="h-prefs" tabindex="-1">Where to?</h2>
+    <label class="field">From<select id="from"></select></label>
+    <label class="field">To<select id="to"></select></label>
+    <div id="prefBlock">
+      <h3>What matters to you?</h3>
+      <div class="chips" role="group" aria-label="Route preferences">
+        <label class="chip"><input type="checkbox" id="p-stepfree"><span>Step-free</span></label>
+        <label class="chip"><input type="checkbox" id="p-nosteep"><span>No steep slope</span></label>
+        <label class="chip"><input type="checkbox" id="p-rest"><span>Rest stops</span></label>
+        <label class="chip"><input type="checkbox" id="p-quiet"><span>Quieter paths</span></label>
+      </div>
+      <p class="note">Steep = steeper than 1:12 (8.3%), the ramp guideline used in TS 9111.</p>
+    </div>
+    <button id="btnFind" class="primary">Find routes</button>
+  </section>
+
+  <!-- 2 · COMPARE -->
+  <section id="s-compare" class="screen" aria-labelledby="h-compare" hidden>
+    <h2 id="h-compare" tabindex="-1">Compare routes</h2>
+    <div id="routeWarn"></div>
+    <div id="routeCards"></div>
+    <button id="btnStart" class="primary">Start</button>
+    <button id="btnBackPrefs" class="ghost">Change preferences</button>
+  </section>
+
+  <!-- 3 · NAVIGATE -->
+  <section id="s-nav" class="screen" aria-labelledby="h-nav" hidden>
+    <h2 id="h-nav" class="sr-only" tabindex="-1">Navigation</h2>
+    <div id="instr" class="instr">
+      <div id="arrow" class="arrow" aria-hidden="true">↑</div>
+      <div>
+        <div id="instrMain" class="instr-main" aria-live="assertive">Start walking</div>
+        <div id="instrSub" class="instr-sub"></div>
+      </div>
+    </div>
+    <div id="cueBadge" class="cue-badge" aria-hidden="true"></div>
+    <div class="nav-meta"><span id="remain"></span><span id="posInfo"></span></div>
+    <div class="row">
+      <button id="btnReport" class="secondary">Report obstacle</button>
+      <button id="btnCheckpoint" class="secondary">Checkpoint</button>
+    </div>
+    <div id="simCtl" class="sim">
+      <div class="note" style="margin-bottom:6px"><b>Simulated walk</b> (demo / test mode)</div>
+      <div class="row" role="group" aria-label="Simulation speed">
+        <button data-speed="1">×1</button><button data-speed="3" aria-pressed="true">×3</button><button data-speed="8">×8</button>
+        <button id="btnPause">Pause</button>
+      </div>
+      <div class="row" style="margin-top:8px"><button id="btnDrift">Drift off route</button></div>
+    </div>
+    <details><summary>Test log (cue timing)</summary><ol id="logView"></ol></details>
+    <button id="btnEnd" class="ghost">End navigation</button>
+  </section>
+
+  <!-- MAP EDITOR -->
+  <section id="s-edit" class="screen" aria-labelledby="h-edit" hidden>
+    <h2 id="h-edit" tabindex="-1">Edit campus map</h2>
+    <p class="note">Drag the orange points onto the real paths. Tap a point to rename it; tap a path to set stairs, slope and noise. Changes are saved on this phone.</p>
+    <div class="row"><button id="edAdd" class="secondary">Add point</button><button id="edConnect" class="secondary">Connect 2 points</button></div>
+    <div class="row"><button id="edExport" class="secondary">Export JSON</button><label class="filebtn">Import JSON<input type="file" id="edImport" accept=".json,application/json" hidden></label></div>
+    <button id="edReset" class="ghost">Reset to built-in map</button>
+    <button id="edDone" class="primary">Done</button>
+  </section>
+
+  <!-- 4 · ARRIVE -->
+  <section id="s-arrive" class="screen" aria-labelledby="h-arrive" hidden>
+    <div class="big-ok" aria-hidden="true">✓</div>
+    <h2 id="h-arrive" tabindex="-1" style="text-align:center">You arrived</h2>
+    <p id="arriveSummary" class="note" style="text-align:center"></p>
+    <h3>How confident did you feel on the way?</h3>
+    <div class="rating" id="conf" role="group" aria-label="Confidence from 1 to 7"></div>
+    <div class="scale-labels"><span>1 · not at all</span><span>7 · very</span></div>
+    <h3>Did this route suit you?</h3>
+    <div class="suit" id="suit" role="group" aria-label="Did this route suit you">
+      <button data-v="yes">Yes</button><button data-v="partly">Partly</button><button data-v="no">No</button>
+    </div>
+    <button id="btnSaveArrive" class="primary">Save &amp; finish</button>
+  </section>
+</main>
+
+<!-- SETTINGS -->
+<dialog id="dlgSettings" aria-labelledby="h-set">
+  <h2 id="h-set">Study settings</h2>
+  <label class="field">Participant ID<input type="text" id="setPid" autocomplete="off"></label>
+  <label class="field">Interface condition
+    <select id="setMode"><option value="aware">Barrier-aware (our design)</option><option value="baseline">Baseline · shortest route</option></select>
+  </label>
+  <label class="field">Position source
+    <select id="setSource"><option value="sim">Simulated walk</option><option value="gps">Device GPS</option></select>
+  </label>
+  <div class="row">
+    <label class="field">Geofence (m)<input type="number" id="setRadius" min="5" max="40"></label>
+    <label class="field">Off-route (m)<input type="number" id="setOff" min="10" max="60"></label>
+  </div>
+  <label class="chip" style="margin-bottom:8px"><input type="checkbox" id="setVib"><span>Vibration cues</span></label>
+  <label class="chip" style="margin-bottom:8px"><input type="checkbox" id="setSpeech"><span>Spoken cues</span></label>
+  <h3>Test vibration patterns</h3>
+  <div class="patterns">
+    <button data-pat="left">Left · 2 short</button><button data-pat="right">Right · 1 long</button>
+    <button data-pat="arrive">Arrived · 3 short</button><button data-pat="off">Off route · L-S-L</button>
+  </div>
+  <p id="vibSupport" class="note"></p>
+  <button id="btnEditMap" class="secondary">Edit campus map</button>
+  <div class="row"><button id="btnExport" class="secondary">Export log (CSV)</button><button id="btnClearLog" class="ghost">Clear log</button></div>
+  <button id="btnCloseSettings" class="primary">Done</button>
+</dialog>
+
+<!-- REPORT OBSTACLE -->
+<dialog id="dlgReport" aria-labelledby="h-rep">
+  <h2 id="h-rep">Report an obstacle</h2>
+  <label class="field">Photo (stays on this phone)
+    <input type="file" id="photo" accept="image/*" capture="environment">
+  </label>
+  <img id="photoPreview" alt="Photo of the reported obstacle" hidden>
+  <p class="note">Please avoid faces and bystanders in the photo.</p>
+  <label class="field">What is blocking the way?
+    <select id="obsType">
+      <option>Construction / fence</option><option>Parked vehicle</option><option>Elevator out of order</option>
+      <option>Steps not on the map</option><option>Flooded / icy</option><option>Other</option>
+    </select>
+  </label>
+  <div class="row"><button id="btnRepCancel" class="ghost">Cancel</button><button id="btnRepSend" class="primary">Mark path blocked</button></div>
+</dialog>
+
+<!-- CHECKPOINT -->
+<dialog id="dlgCheckpoint" aria-labelledby="h-cp">
+  <h2 id="h-cp">Set my position</h2>
+  <p class="note">Scan the QR code at the junction. If the camera is not available, pick where you are.</p>
+  <button id="btnScan" class="secondary">Scan QR code</button>
+  <video id="qrVideo" playsinline muted hidden></video>
+  <label class="field" style="margin-top:12px">I am at…<select id="cpSelect"></select></label>
+  <div class="row"><button id="btnCpCancel" class="ghost">Cancel</button><button id="btnCpSet" class="primary">Set position</button></div>
+</dialog>
+
+<dialog id="dlgNode" aria-labelledby="h-node">
+  <h2 id="h-node">Point</h2>
+  <label class="field">Name<input type="text" id="ndName"></label>
+  <label class="chip" style="margin-bottom:8px"><input type="checkbox" id="ndDest"><span>Destination (shown in From / To)</span></label>
+  <label class="chip" style="margin-bottom:8px"><input type="checkbox" id="ndBench"><span>Bench / rest point here</span></label>
+  <div class="row"><button id="ndDelete" class="ghost">Delete point</button><button id="ndSave" class="primary">Save</button></div>
+</dialog>
+
+<dialog id="dlgEdge" aria-labelledby="h-edge">
+  <h2 id="h-edge">Path segment</h2>
+  <label class="field">Name<input type="text" id="egName"></label>
+  <div class="row">
+    <label class="field">Stairs (steps)<input type="number" id="egStairs" min="0" max="200"></label>
+    <label class="field">Slope (%)<input type="number" id="egSlope" min="0" max="40" step="0.5"></label>
+  </div>
+  <label class="field">Noise<select id="egNoise"><option value="quiet">Quiet</option><option value="moderate">Medium</option><option value="loud">Loud</option></select></label>
+  <label class="field">Note (e.g. "loud at noon")<input type="text" id="egNote"></label>
+  <p id="egLen" class="note"></p>
+  <div class="row"><button id="egDelete" class="ghost">Delete path</button><button id="egSave" class="primary">Save</button></div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+'use strict';
+/* =====================================================================
+   CAMPUS GRAPH — STARTER LAYOUT (edit in the app: ⚙ → Edit campus map)
+   x = metres east, y = metres north of the origin (Main Gate).
+   Replace with walk-audit data: real coordinates, stair counts, measured
+   slopes (%) and noise ratings (sound-meter, peak vs off-peak).
+   ===================================================================== */
+const CAMPUS = {
+  origin: { lat: 40.8892, lng: 29.3780 },   // places the starter graph over the Tuzla campus
+  nodes: {
+    G:    { x:   0, y:   0, name: 'Main Gate', dest: true },
+    A:    { x:  30, y:  60, name: 'Gate plaza' },
+    B:    { x:  40, y: 130, name: 'Terrace stairs (bottom)' },
+    C:    { x:  45, y: 170, name: 'Upper terrace' },
+    D:    { x: 130, y:  90, name: 'Ramp (bottom)' },
+    E:    { x: 150, y: 160, name: 'Ramp (top)', bench: true },
+    F:    { x:  80, y: 200, name: 'University Center', dest: true },
+    H:    { x: -20, y: 180, name: 'Service road bend' },
+    L:    { x: -80, y: 220, name: 'Garden path', bench: true },
+    K:    { x:  20, y: 260, name: 'Food court passage' },
+    FENS: { x: 140, y: 260, name: 'FENS', dest: true },
+    IC:   { x: -60, y: 300, name: 'Information Center', dest: true }
+  },
+  edges: [
+    ['G','A',   { name: 'Gate walkway',          slope: 2,  noise: 'moderate' }],
+    ['A','B',   { name: 'Plaza path',            slope: 3,  noise: 'moderate' }],
+    ['B','C',   { name: 'Terrace stairs',        slope: 0,  noise: 'moderate', stairs: 14 }],
+    ['C','F',   { name: 'Terrace walk',          slope: 2,  noise: 'moderate' }],
+    ['A','D',   { name: 'Lower loop',            slope: 2,  noise: 'quiet' }],
+    ['D','E',   { name: 'Ramp',                  slope: 6,  noise: 'quiet' }],
+    ['E','F',   { name: 'Upper walk',            slope: 1,  noise: 'moderate' }],
+    ['E','FENS',{ name: 'FENS approach (east)',  slope: 5,  noise: 'quiet' }],
+    ['F','FENS',{ name: 'FENS approach (west)',  slope: 4,  noise: 'moderate' }],
+    ['A','H',   { name: 'Service road',          slope: 11, noise: 'quiet' }],
+    ['H','F',   { name: 'Service road (upper)',  slope: 2,  noise: 'moderate' }],
+    ['H','L',   { name: 'Garden path (south)',   slope: 3,  noise: 'quiet' }],
+    ['F','L',   { name: 'Garden link',           slope: 1,  noise: 'quiet' }],
+    ['L','IC',  { name: 'Garden path (north)',   slope: 4,  noise: 'quiet' }],
+    ['F','K',   { name: 'Food court passage',    slope: 2,  noise: 'loud', note: 'loud at noon' }],
+    ['K','IC',  { name: 'Library walk',          slope: 3,  noise: 'moderate' }]
+  ]
+};
+
+const STEEP = 8.33;                 // 1:12
+const WALK_MPS = 1.2;
+const PATTERNS = {
+  left:   { v: [120, 100, 120],                label: '2 short' },
+  right:  { v: [550],                          label: '1 long' },
+  arrive: { v: [120, 90, 120, 90, 120],        label: '3 short' },
+  off:    { v: [550, 130, 150, 130, 550],      label: 'long · short · long' }
+};
+
+/* ---------- geometry ---------- */
+const M_LAT = 111320, M_LNG = 111320 * Math.cos(CAMPUS.origin.lat * Math.PI / 180);
+const toLL = p => [CAMPUS.origin.lat + p.y / M_LAT, CAMPUS.origin.lng + p.x / M_LNG];
+const toXY = (lat, lng) => ({ x: (lng - CAMPUS.origin.lng) * M_LNG, y: (lat - CAMPUS.origin.lat) * M_LAT });
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const bearing = (a, b) => (Math.atan2(b.x - a.x, b.y - a.y) * 180 / Math.PI + 360) % 360;
+const normAngle = d => ((d + 540) % 360) - 180;
+
+/* ---------- graph ---------- */
+const N = CAMPUS.nodes;
+const EDGES = CAMPUS.edges.map(([a, b, p]) => ({ a, b, stairs: 0, ...p, len: dist(N[a], N[b]), blocked: false }));
+const ADJ = {};
+Object.keys(N).forEach(k => ADJ[k] = []);
+EDGES.forEach(e => { ADJ[e.a].push(e); ADJ[e.b].push(e); });
+const other = (e, k) => e.a === k ? e.b : e.a;
+function rebuildGraph() {
+  for (const k of Object.keys(ADJ)) delete ADJ[k];
+  Object.keys(N).forEach(k => ADJ[k] = []);
+  EDGES.forEach(e => { e.len = dist(N[e.a], N[e.b]); ADJ[e.a].push(e); ADJ[e.b].push(e); });
+}
+/* ---------- campus map edited in the app (saved on the phone, exportable as JSON) ---------- */
+const MAP_KEY = 'cr-map';
+function mapData() {
+  const nodes = {};
+  for (const id in N) { const [lat, lng] = toLL(N[id]); nodes[id] = { lat: +lat.toFixed(7), lng: +lng.toFixed(7), name: N[id].name, dest: !!N[id].dest, bench: !!N[id].bench }; }
+  return { version: 1, nodes, edges: EDGES.map(e => ({ a: e.a, b: e.b, name: e.name, stairs: e.stairs, slope: e.slope, noise: e.noise, note: e.note || '' })) };
+}
+function applyMapData(m) {
+  if (!m || !m.nodes || !m.edges) throw new Error('Not a campus map file');
+  for (const k of Object.keys(N)) delete N[k];
+  for (const id in m.nodes) { const o = m.nodes[id], p = toXY(o.lat, o.lng); N[id] = { x: p.x, y: p.y, name: o.name || id, dest: !!o.dest, bench: !!o.bench }; }
+  EDGES.length = 0;
+  m.edges.forEach(o => { if (N[o.a] && N[o.b]) EDGES.push({ a: o.a, b: o.b, name: o.name || 'Path', stairs: +o.stairs || 0, slope: +o.slope || 0, noise: o.noise || 'moderate', note: o.note || '', blocked: false, len: 0 }); });
+  rebuildGraph();
+}
+const saveMap = () => { try { localStorage.setItem(MAP_KEY, JSON.stringify(mapData())); } catch (e) {} };
+const BUILTIN_MAP = mapData();
+try { const saved = JSON.parse(localStorage.getItem(MAP_KEY) || 'null'); if (saved) applyMapData(saved); } catch (e) {}
+const edgeBetween = (u, v) => EDGES.find(e => (e.a === u && e.b === v) || (e.a === v && e.b === u));
+
+function dijkstra(from, to, cost) {
+  const d = {}, prev = {}, done = new Set();
+  Object.keys(N).forEach(k => d[k] = Infinity);
+  d[from] = 0;
+  while (true) {
+    let u = null;
+    for (const k in d) if (!done.has(k) && d[k] < Infinity && (u === null || d[k] < d[u])) u = k;
+    if (u === null) return null;
+    if (u === to) break;
+    done.add(u);
+    for (const e of ADJ[u]) {
+      const c = cost(e); if (!isFinite(c)) continue;
+      const v = other(e, u);
+      if (d[u] + c < d[v]) { d[v] = d[u] + c; prev[v] = u; }
+    }
+  }
+  const path = [to];
+  while (path[0] !== from) path.unshift(prev[path[0]]);
+  return path;
+}
+const costShortest = e => e.blocked ? Infinity : e.len;
+function costPref(e, p) {
+  if (e.blocked) return Infinity;
+  if (p.stepFree && e.stairs > 0) return Infinity;
+  if (p.noSteep && e.slope > STEEP) return Infinity;
+  let c = e.len * (1 + e.slope / 20) + e.stairs * 2;
+  if (p.quiet) c *= e.noise === 'loud' ? 2.5 : e.noise === 'moderate' ? 1.2 : 1;
+  if (p.rest && (N[e.a].bench || N[e.b].bench)) c *= 0.85;
+  return c;
+}
+
+/* ---------- route objects ---------- */
+function makeRoute(points, edges) {
+  const cum = [0];
+  for (let i = 1; i < points.length; i++) cum.push(cum[i - 1] + dist(points[i - 1], points[i]));
+  const turns = [];
+  for (let i = 1; i < points.length - 1; i++) {
+    const d = normAngle(bearing(points[i], points[i + 1]) - bearing(points[i - 1], points[i]));
+    if (Math.abs(d) >= 30) turns.push({ i, at: cum[i], dir: d > 0 ? 'right' : 'left', around: Math.abs(d) > 150, name: points[i].name, fired: false, missed: false });
+  }
+  return { points, edges, cum, total: cum[cum.length - 1], turns };
+}
+const routeFromIds = ids => makeRoute(ids.map(id => ({ ...N[id], id })), ids.slice(1).map((id, i) => edgeBetween(ids[i], id)));
+
+function stats(r) {
+  const es = r.edges.filter(Boolean);
+  let time = 0;
+  es.forEach(e => { time += e.len / (WALK_MPS * (1 - Math.min(e.slope, 12) / 30)) + e.stairs * 1.2; });
+  return {
+    len: r.total, time,
+    stairs: es.reduce((s, e) => s + e.stairs, 0),
+    stairNames: es.filter(e => e.stairs).map(e => e.name),
+    maxSlope: Math.max(0, ...es.map(e => e.slope)),
+    steepNames: es.filter(e => e.slope > STEEP).map(e => e.name),
+    loud: es.filter(e => e.noise === 'loud'),
+    moderate: es.filter(e => e.noise === 'moderate').length,
+    benches: r.points.filter(p => p.bench).map(p => p.name)
+  };
+}
+const fmtMin = s => Math.max(1, Math.round(s / 60)) + ' min';
+
+/* ---------- state ---------- */
+const DEF = { pid: 'P00', mode: 'aware', source: 'sim', vib: true, speech: true, radius: 15, offThr: 25, basemap: 'Street map' };
+let S = { ...DEF };
+try { S = { ...DEF, ...JSON.parse(localStorage.getItem('cr-settings') || '{}') }; } catch (e) {}
+const saveSettings = () => { try { localStorage.setItem('cr-settings', JSON.stringify(S)); } catch (e) {} };
+let LOG = [];
+try { LOG = JSON.parse(localStorage.getItem('cr-log') || '[]'); } catch (e) {}
+function log(event, detail = '', distance = '') {
+  LOG.push({ t: new Date().toISOString(), pid: S.pid, mode: S.mode, source: S.source, event, detail, distance: distance === '' ? '' : (+distance).toFixed(1) });
+  try { localStorage.setItem('cr-log', JSON.stringify(LOG)); } catch (e) {}
+  renderLog();
+}
+let plan = { from: 'G', to: 'FENS', prefs: {}, options: [], chosen: 0 };
+let nav = null;
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }
+const VIB_OK = 'vibrate' in navigator;
+
+function show(screen) {
+  $$('.screen').forEach(s => s.hidden = s.id !== 's-' + screen);
+  $$('nav.steps span').forEach(s => s.dataset.step === screen ? s.setAttribute('aria-current', 'step') : s.removeAttribute('aria-current'));
+  const needMap = screen === 'compare' || screen === 'nav' || screen === 'edit';
+  $('#mapWrap').hidden = !needMap;
+  if (needMap) { initMap(); setTimeout(() => map.invalidateSize(), 50); }
+  const h = $('#s-' + screen + ' h2'); if (h) h.focus();
+}
+function applyModeUI() {
+  $('#modeBadge').textContent = S.mode === 'aware' ? 'Barrier-aware' : 'Baseline';
+  $('#prefBlock').hidden = S.mode !== 'aware';
+}
+
+/* ---------- map ---------- */
+let map, routeLayer, altLayer, userMarker, blockedLayer, baseLayer, editing = false, connectMode = false, connectFirst = null;
+function initMap() {
+  if (map) return;
+  map = L.map('map', { zoomSnap: 0.25, maxZoom: 19, attributionControl: true });
+  map.attributionControl.setPrefix('Group 28 MVP');
+  const bases = {
+    'Street map': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }),
+    'Satellite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery &copy; Esri' }),
+    'No background': L.layerGroup()
+  };
+  (bases[S.basemap] || bases['Street map']).addTo(map);
+  L.control.layers(bases, null, { position: 'topright' }).addTo(map);
+  map.on('baselayerchange', ev => { S.basemap = ev.name; saveSettings(); });
+  const legend = L.control({ position: 'bottomleft' });
+  legend.onAdd = () => { const d = L.DomUtil.create('div', 'legend');
+    d.innerHTML = '<div><i style="border-color:#b42318;border-top-style:dashed"></i>Stairs</div><div><i style="border-color:#d97706"></i>Steep &gt;1:12</div><div><i style="border-color:#6d28d9;border-top-style:dotted"></i>Loud</div><div><span style="color:#2a7f62">●</span> Bench</div>'; return d; };
+  legend.addTo(map);
+  baseLayer = L.layerGroup().addTo(map);
+  blockedLayer = L.layerGroup().addTo(map);
+  drawBase();
+  fitAll();
+}
+function fitAll() { const ll = Object.values(N).map(toLL); if (ll.length) map.fitBounds(L.latLngBounds(ll), { padding: [24, 24] }); }
+function edgeStyle(e) {
+  if (e.stairs) return { color: '#b42318', weight: 4, dashArray: '4 6' };
+  if (e.slope > STEEP) return { color: '#d97706', weight: 5 };
+  if (e.noise === 'loud') return { color: '#6d28d9', weight: 4, dashArray: '1 7', lineCap: 'round' };
+  return { color: '#5f6b70', weight: 4 };
+}
+function drawBase() {
+  if (!baseLayer) return;
+  baseLayer.clearLayers();
+  EDGES.forEach(e => {
+    const st = edgeStyle(e);
+    if (editing) st.weight += 5;
+    const pl = L.polyline([toLL(N[e.a]), toLL(N[e.b])], st).addTo(baseLayer);
+    if (editing) pl.on('click', () => openEdge(e));
+  });
+  Object.entries(N).forEach(([id, n]) => {
+    if (editing) {
+      const mk = L.marker(toLL(n), { draggable: true, keyboard: true, title: n.name,
+        icon: L.divIcon({ className: 'ed-pin' + (connectFirst === id ? ' sel' : ''), html: '<span></span>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(baseLayer);
+      mk.bindTooltip(n.name, { permanent: true, direction: 'right', className: 'lbl', offset: [12, 0] });
+      mk.on('dragend', ev => { const ll = ev.target.getLatLng(), p = toXY(ll.lat, ll.lng); n.x = p.x; n.y = p.y; rebuildGraph(); saveMap(); drawBase(); });
+      mk.on('click', () => nodeClick(id));
+    } else {
+      const m = L.circleMarker(toLL(n), { radius: n.dest ? 7 : 4, color: '#0f4c5c', fillColor: n.bench ? '#2a7f62' : n.dest ? '#0f4c5c' : '#fff', fillOpacity: 1, weight: 2 }).addTo(baseLayer);
+      if (n.dest) m.bindTooltip(n.name, { permanent: true, direction: 'right', className: 'lbl', offset: [6, 0] });
+      else if (n.bench) m.bindTooltip('Bench', { direction: 'top' });
+    }
+  });
+}
+function drawRoutes(main, alt) {
+  initMap();
+  if (routeLayer) routeLayer.remove(); if (altLayer) altLayer.remove();
+  if (alt) altLayer = L.polyline(alt.points.map(toLL), { color: '#2563eb', weight: 5, opacity: .3, dashArray: '8 8' }).addTo(map);
+  routeLayer = L.polyline(main.points.map(toLL), { color: '#2563eb', weight: 7, opacity: .9 }).addTo(map);
+  map.fitBounds(routeLayer.getBounds(), { padding: [30, 30] });
+}
+function setUser(p) {
+  if (!userMarker) userMarker = L.circleMarker(toLL(p), { radius: 9, color: '#fff', weight: 3, fillColor: '#111827', fillOpacity: 1 }).addTo(map);
+  else userMarker.setLatLng(toLL(p));
+}
+
+/* ---------- 1 · preferences ---------- */
+function fillSelects() {
+  const dests = Object.entries(N).filter(([, n]) => n.dest);
+  ['#from', '#to'].forEach(sel => { $(sel).innerHTML = dests.map(([id, n]) => `<option value="${id}">${n.name}</option>`).join(''); });
+  const ids = dests.map(([id]) => id), prevF = $('#from').dataset.v, prevT = $('#to').dataset.v;
+  $('#from').value = ids.includes(prevF) ? prevF : ids.includes('G') ? 'G' : ids[0];
+  $('#to').value = ids.includes(prevT) ? prevT : ids.includes('FENS') ? 'FENS' : ids[1] || ids[0];
+  ['#from', '#to'].forEach(sel => { $(sel).onchange = () => $(sel).dataset.v = $(sel).value; $(sel).dataset.v = $(sel).value; });
+  $('#cpSelect').innerHTML = Object.entries(N).map(([id, n]) => `<option value="${id}">${n.name}</option>`).join('');
+}
+$('#btnFind').onclick = () => {
+  plan.from = $('#from').value; plan.to = $('#to').value;
+  if (plan.from === plan.to) { toast('Start and destination are the same.'); return; }
+  plan.prefs = { stepFree: $('#p-stepfree').checked, noSteep: $('#p-nosteep').checked, rest: $('#p-rest').checked, quiet: $('#p-quiet').checked };
+  buildOptions();
+  log('plan', `${N[plan.from].name} -> ${N[plan.to].name}; prefs=${Object.keys(plan.prefs).filter(k => plan.prefs[k]).join('+') || 'none'}`);
+  show('compare'); renderCompare();
+};
+
+/* ---------- 2 · compare ---------- */
+function buildOptions() {
+  const sIds = dijkstra(plan.from, plan.to, costShortest);
+  plan.warn = '';
+  plan.options = [];
+  if (!sIds) { plan.warn = 'No route found — a path may be blocked.'; return; }
+  const shortest = routeFromIds(sIds);
+  if (S.mode === 'baseline') { plan.options = [{ label: 'Route', route: shortest, kind: 'base' }]; plan.chosen = 0; return; }
+  const anyPref = Object.values(plan.prefs).some(Boolean);
+  const pIds = anyPref ? dijkstra(plan.from, plan.to, e => costPref(e, plan.prefs)) : sIds;
+  if (!pIds) {
+    plan.warn = 'No route meets all your needs. The shortest route is shown — check its barriers below.';
+    plan.options = [{ label: 'Route B', route: shortest, kind: 'short' }];
+  } else if (pIds.join() === sIds.join()) {
+    plan.options = [{ label: 'Route A', route: shortest, kind: 'both' }];
+  } else {
+    plan.options = [{ label: 'Route A', route: routeFromIds(pIds), kind: 'pref' }, { label: 'Route B', route: shortest, kind: 'short' }];
+  }
+  plan.chosen = 0;
+}
+function explain(opt, ref) {
+  const s = stats(opt.route), out = [];
+  if (s.stairs) out.push(`Includes ${s.stairs} stairs (${s.stairNames.join(', ')})`);
+  else if (ref && stats(ref.route).stairs) out.push(`Avoids ${stats(ref.route).stairs} stairs (${stats(ref.route).stairNames.join(', ')})`);
+  else out.push('No stairs');
+  out.push(s.maxSlope > STEEP ? `Steep: ${s.maxSlope}% on ${s.steepNames.join(', ')} (steeper than 1:12)` : `Steepest part ${s.maxSlope}% — within the 1:12 ramp guideline`);
+  out.push(s.loud.length ? `Passes ${s.loud.map(e => e.name + (e.note ? ' (' + e.note + ')' : '')).join(', ')}` : 'No loud segments');
+  out.push(s.benches.length ? `${s.benches.length} rest bench${s.benches.length > 1 ? 'es' : ''} on the way` : 'No benches on the way');
+  if (ref) { const rs = stats(ref.route), dm = Math.round(s.len - rs.len);
+    if (dm > 0) out.push(`${dm} m longer than the shortest route (about ${fmtMin(s.time - rs.time).replace(' min', '')} min more)`); }
+  return out;
+}
+function renderCompare() {
+  $('#routeWarn').innerHTML = plan.warn ? `<div class="warnbox">${plan.warn}</div>` : '';
+  const cards = plan.options.map((o, i) => {
+    const s = stats(o.route);
+    if (o.kind === 'base') {
+      return `<button class="card" aria-pressed="true" data-i="${i}"><div class="title"><span>Fastest route · ${fmtMin(s.time)}</span></div>
+        <div class="note">${Math.round(s.len)} m</div></button>`;
+    }
+    const tag = o.kind === 'pref' ? '<span class="tag">Fits your needs</span>' : o.kind === 'both' ? (Object.values(plan.prefs).some(Boolean) ? '<span class="tag">Shortest · fits your needs</span>' : '<span class="tag short">Shortest</span>') : '<span class="tag short">Shortest</span>';
+    const ref = o.kind === 'pref' ? plan.options[1] : null;
+    return `<button class="card" aria-pressed="${i === plan.chosen}" data-i="${i}">
+      <div class="title"><span>${o.label} · ${fmtMin(s.time)}</span>${tag}</div>
+      <div class="stats">
+        <div class="stat"><b>${Math.round(s.len)} m</b>distance</div>
+        <div class="stat ${s.stairs ? 'bad' : ''}"><b>${s.stairs}</b>stairs</div>
+        <div class="stat ${s.maxSlope > STEEP ? 'warn' : ''}"><b>${s.maxSlope}%</b>steepest</div>
+        <div class="stat ${s.loud.length ? 'loud' : ''}"><b>${s.loud.length ? 'Loud' : s.moderate ? 'Medium' : 'Quiet'}</b>noise</div>
+        <div class="stat"><b>${s.benches.length}</b>benches</div>
+        <div class="stat"><b>${o.route.turns.length}</b>turns</div>
+      </div>
+      <ul class="why">${explain(o, ref).map(t => `<li>${t}</li>`).join('')}</ul></button>`;
+  }).join('');
+  $('#routeCards').innerHTML = cards;
+  $$('#routeCards .card').forEach(c => c.onclick = () => { plan.chosen = +c.dataset.i; renderCompare(); });
+  $('#btnStart').hidden = !plan.options.length;
+  $('#btnStart').textContent = plan.options.length > 1 ? `Start with ${plan.options[plan.chosen].label}` : 'Start';
+  if (plan.options.length) drawRoutes(plan.options[plan.chosen].route, plan.options.find((o, i) => i !== plan.chosen)?.route);
+}
+$('#btnBackPrefs').onclick = () => show('prefs');
+$('#btnStart').onclick = () => startNav(plan.options[plan.chosen]);
+
+/* ---------- 3 · navigate ---------- */
+let wakeLock = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); } } catch (e) { toast('Screen may turn off — keep the phone unlocked.'); }
+}
+document.addEventListener('visibilitychange', () => { if (nav && document.visibilityState === 'visible') keepAwake(); });
+
+function startNav(opt) {
+  const r = opt.route;
+  r.turns.forEach(t => { t.fired = false; t.missed = false; });
+  nav = { route: r, label: opt.label, kind: opt.kind, start: Date.now(), along: 0, simAlong: 0, speed: 3, paused: false,
+          offRoute: false, offStreak: 0, offCount: 0, cues: 0, missed: 0, driftUntil: 0, watch: null, timer: null, done: false };
+  show('nav');
+  drawRoutes(r);
+  $('#simCtl').hidden = S.source !== 'sim';
+  $$('#simCtl [data-speed]').forEach(b => b.setAttribute('aria-pressed', b.dataset.speed === '3'));
+  $('#btnPause').textContent = 'Pause';
+  $('#cueBadge').textContent = '';
+  keepAwake();
+  log('start', `${opt.label} (${opt.kind}); ${Math.round(r.total)} m; ${r.turns.length} turns`);
+  if (S.mode === 'aware' && S.vib && !VIB_OK) toast('No vibration on this device — audio and visual cues only.');
+  if (S.source === 'sim') {
+    nav.timer = setInterval(simTick, 250);
+  } else {
+    if (!('geolocation' in navigator)) { toast('GPS not available — use Checkpoint or simulated mode.'); return; }
+    nav.watch = navigator.geolocation.watchPosition(
+      p => { $('#posInfo').textContent = `GPS ±${Math.round(p.coords.accuracy)} m`; update(toXY(p.coords.latitude, p.coords.longitude)); },
+      err => toast('GPS: ' + err.message + ' — try a QR checkpoint.'),
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+  }
+  update(r.points[0]);
+}
+function pointAt(r, along) {
+  along = Math.max(0, Math.min(r.total, along));
+  for (let i = 1; i < r.points.length; i++) {
+    if (along <= r.cum[i]) {
+      const a = r.points[i - 1], b = r.points[i], t = (along - r.cum[i - 1]) / ((r.cum[i] - r.cum[i - 1]) || 1);
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, seg: i - 1, dir: { x: (b.x - a.x), y: (b.y - a.y) } };
+    }
+  }
+  const last = r.points[r.points.length - 1]; return { x: last.x, y: last.y, seg: r.points.length - 2, dir: { x: 0, y: 1 } };
+}
+function simTick() {
+  if (!nav || nav.paused || nav.done) return;
+  nav.simAlong += WALK_MPS * nav.speed * 0.25;
+  const p = pointAt(nav.route, nav.simAlong);
+  let pos = { x: p.x + (Math.random() - .5) * 2, y: p.y + (Math.random() - .5) * 2 };
+  if (Date.now() < nav.driftUntil) {
+    const l = Math.hypot(p.dir.x, p.dir.y) || 1;          // push 40 m perpendicular
+    pos = { x: pos.x + (p.dir.y / l) * 40, y: pos.y - (p.dir.x / l) * 40 };
+    nav.simAlong -= WALK_MPS * nav.speed * 0.25;          // user stalls while lost
+  }
+  $('#posInfo').textContent = `Simulated · ×${nav.speed}`;
+  update(pos);
+}
+function project(r, p, hint) {
+  let best = null;
+  for (let i = 1; i < r.points.length; i++) {
+    const a = r.points[i - 1], b = r.points[i], vx = b.x - a.x, vy = b.y - a.y, L2 = vx * vx + vy * vy || 1;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / L2));
+    const q = { x: a.x + vx * t, y: a.y + vy * t }, d = dist(p, q), along = r.cum[i - 1] + t * Math.sqrt(L2);
+    const score = d + (along < hint - 30 ? 1000 : 0);
+    if (!best || score < best.score) best = { d, along, seg: i - 1, score };
+  }
+  return best;
+}
+function cue(kind, d) {
+  nav.cues++;
+  const el = $('#instr');
+  el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 700);
+  if (S.mode === 'aware') {
+    if (S.vib && VIB_OK) navigator.vibrate(PATTERNS[kind].v);
+    $('#cueBadge').textContent = `Vibrates: ${PATTERNS[kind].label}`;
+  }
+  log('cue:' + kind, '', d);
+}
+function speak(text) {
+  if (S.mode !== 'aware' || !S.speech || !('speechSynthesis' in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; speechSynthesis.speak(u); } catch (e) {}
+}
+function update(pos) {
+  if (!nav || nav.done) return;
+  const r = nav.route;
+  setUser(pos);
+  const pr = project(r, pos, nav.along);
+  // off-route detection (two consecutive fixes)
+  if (pr.d > S.offThr) {
+    nav.offStreak++;
+    if (nav.offStreak >= 2 && !nav.offRoute) {
+      nav.offRoute = true; nav.offCount++;
+      $('#instr').classList.add('off'); $('#arrow').textContent = '⚠';
+      $('#instrMain').textContent = 'Off route'; $('#instrSub').textContent = 'Head back to the blue line';
+      cue('off', pr.d); speak('You are off route. Head back to the highlighted path.');
+    }
+    return;
+  }
+  nav.offStreak = 0;
+  if (nav.offRoute && pr.d < S.offThr * 0.6) { nav.offRoute = false; $('#instr').classList.remove('off'); log('back-on-route', '', pr.d); }
+  if (nav.offRoute) return;
+  nav.along = Math.max(nav.along, pr.along);
+  // turn geofences
+  for (const t of r.turns) {
+    if (t.fired || t.missed) continue;
+    const dT = dist(pos, r.points[t.i]);
+    if (dT <= S.radius) {
+      t.fired = true; cue(t.dir, dT);
+      speak(t.around ? 'Turn around' : `Turn ${t.dir} now, at ${t.name}`);
+    } else if (nav.along > t.at + 10) { t.missed = true; nav.missed++; log('turn-missed', t.name, dT); }
+  }
+  // arrival
+  const end = r.points[r.points.length - 1];
+  if (dist(pos, end) <= 10 || nav.along >= r.total - 2) { arrive(); return; }
+  // instruction text
+  const next = r.turns.find(t => !t.fired && !t.missed);
+  const nextFired = r.turns.filter(t => t.fired).pop();
+  const justTurned = nextFired && nav.along - nextFired.at < 12;
+  if (justTurned) {
+    $('#arrow').textContent = nextFired.dir === 'left' ? '←' : '→';
+    $('#instrMain').textContent = nextFired.around ? 'Turn around' : `Turn ${nextFired.dir} now`;
+    $('#instrSub').textContent = `at ${nextFired.name}`;
+  } else if (next) {
+    const dn = Math.max(0, next.at - nav.along);
+    $('#arrow').textContent = dn < 40 ? (next.dir === 'left' ? '↰' : '↱') : '↑';
+    $('#instrMain').textContent = next.around ? `Turn around in ${Math.round(dn)} m` : `${next.dir === 'left' ? 'Left' : 'Right'} in ${Math.round(dn)} m`;
+    $('#instrSub').textContent = `at ${next.name}`;
+  } else {
+    $('#arrow').textContent = '↑';
+    $('#instrMain').textContent = `Continue ${Math.round(r.total - nav.along)} m`;
+    $('#instrSub').textContent = `to ${end.name}`;
+  }
+  const left = r.total - nav.along;
+  $('#remain').textContent = `${Math.round(left)} m · ${fmtMin(left / WALK_MPS)} left`;
+}
+function stopNav() {
+  if (!nav) return;
+  clearInterval(nav.timer);
+  if (nav.watch != null) navigator.geolocation.clearWatch(nav.watch);
+  try { wakeLock && wakeLock.release(); } catch (e) {}
+  wakeLock = null; nav.done = true;
+}
+function arrive() {
+  cue('arrive', dist(pointAt(nav.route, nav.along), nav.route.points[nav.route.points.length - 1]));
+  speak('You have arrived.');
+  stopNav();
+  const secs = Math.round((Date.now() - nav.start) / 1000);
+  log('arrived', `${secs}s; off-route=${nav.offCount}; missed=${nav.missed}`);
+  $('#arriveSummary').textContent = `${nav.route.points[nav.route.points.length - 1].name} · ${Math.floor(secs / 60)} min ${secs % 60} s · off route ${nav.offCount}×`;
+  post = { conf: null, suit: null };
+  $$('#conf button, #suit button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  show('arrive');
+}
+$('#btnEnd').onclick = () => { log('ended-early', `along=${Math.round(nav.along)}m`); stopNav(); show('prefs'); };
+$$('#simCtl [data-speed]').forEach(b => b.onclick = () => { nav.speed = +b.dataset.speed; $$('#simCtl [data-speed]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+$('#btnPause').onclick = () => { nav.paused = !nav.paused; $('#btnPause').textContent = nav.paused ? 'Resume' : 'Pause'; };
+$('#btnDrift').onclick = () => { nav.driftUntil = Date.now() + 4000; log('sim-drift'); };
+
+/* ---------- obstacle report ---------- */
+let photoURL = null;
+$('#btnReport').onclick = () => { $('#photo').value = ''; $('#photoPreview').hidden = true; $('#dlgReport').showModal(); };
+$('#photo').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (photoURL) URL.revokeObjectURL(photoURL);
+  photoURL = URL.createObjectURL(f);                       // never uploaded
+  $('#photoPreview').src = photoURL; $('#photoPreview').hidden = false;
+};
+$('#btnRepCancel').onclick = () => $('#dlgReport').close();
+$('#btnRepSend').onclick = () => {
+  $('#dlgReport').close();
+  const r = nav.route, here = pointAt(r, nav.along);
+  // the barrier is on the segment the user is on, or the next one if they are at its end
+  let seg = here.seg;
+  if (r.cum[seg + 1] - nav.along < 8 && seg + 1 < r.edges.length) seg++;
+  const e = r.edges[seg];
+  if (!e) { toast('Could not match the obstacle to a path.'); return; }
+  e.blocked = true;
+  L.polyline([toLL(N[e.a]), toLL(N[e.b])], { color: '#111', weight: 8, dashArray: '2 8' }).addTo(blockedLayer);
+  log('obstacle', `${$('#obsType').value} on "${e.name}"; photo=${photoURL ? 'yes' : 'no'}`);
+  // reroute from the start node of the blocked segment (behind the user)
+  const back = r.points[seg].id;
+  const cost = S.mode === 'aware' && Object.values(plan.prefs).some(Boolean) ? (x => costPref(x, plan.prefs)) : costShortest;
+  const ids = dijkstra(back, plan.to, cost) || dijkstra(back, plan.to, costShortest);
+  if (!ids) { toast(`"${e.name}" marked blocked — no other path exists.`); return; }
+  const pts = [{ x: here.x, y: here.y, name: 'your position' }, ...ids.map(id => ({ ...N[id], id }))];
+  const eds = [null, ...ids.slice(1).map((id, i) => edgeBetween(ids[i], id))];
+  const nr = makeRoute(pts, eds);
+  nav.route = nr; nav.along = 0; nav.simAlong = 0; nav.offRoute = false; nav.offStreak = 0;
+  drawRoutes(nr);
+  toast(`Route updated — avoids ${e.name}.`);
+  speak('Route updated.');
+  update(here);
+};
+
+/* ---------- checkpoint (QR / manual) ---------- */
+let qrStream = null, qrLoop = null;
+$('#btnCheckpoint').onclick = () => { $('#dlgCheckpoint').showModal(); };
+$('#btnCpCancel').onclick = () => { stopScan(); $('#dlgCheckpoint').close(); };
+$('#btnScan').onclick = async () => {
+  if (!('BarcodeDetector' in window)) { toast('QR scanning not supported here — pick your location from the list.'); return; }
+  try {
+    const det = new BarcodeDetector({ formats: ['qr_code'] });
+    qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const v = $('#qrVideo'); v.srcObject = qrStream; v.hidden = false; await v.play();
+    qrLoop = setInterval(async () => {
+      const codes = await det.detect(v).catch(() => []);
+      const m = codes.map(c => /^SU-CP:(\w+)$/.exec(c.rawValue)).find(Boolean);   // QR content e.g. "SU-CP:B"
+      if (m && N[m[1]]) { stopScan(); $('#cpSelect').value = m[1]; setCheckpoint(m[1], 'qr'); }
+    }, 300);
+  } catch (e) { toast('Camera not available — pick your location from the list.'); stopScan(); }
+};
+function stopScan() { clearInterval(qrLoop); if (qrStream) qrStream.getTracks().forEach(t => t.stop()); qrStream = null; $('#qrVideo').hidden = true; }
+$('#btnCpSet').onclick = () => setCheckpoint($('#cpSelect').value, 'manual');
+function setCheckpoint(id, how) {
+  $('#dlgCheckpoint').close();
+  const r = nav.route, idx = r.points.findIndex(p => p.id === id);
+  log('checkpoint', `${N[id].name} via ${how}`);
+  if (idx >= 0) {
+    nav.along = r.cum[idx]; nav.simAlong = r.cum[idx];
+    r.turns.forEach(t => { if (t.at < r.cum[idx] - 1) t.fired = t.fired || true; });
+    nav.offRoute = false; $('#instr').classList.remove('off');
+    toast(`Position set: ${N[id].name}`); update(N[id]);
+  } else {
+    const cost = S.mode === 'aware' && Object.values(plan.prefs).some(Boolean) ? (x => costPref(x, plan.prefs)) : costShortest;
+    const ids = dijkstra(id, plan.to, cost) || dijkstra(id, plan.to, costShortest);
+    if (!ids) { toast('No route from there.'); return; }
+    const nr = routeFromIds(ids);
+    nav.route = nr; nav.along = 0; nav.simAlong = 0; nav.offRoute = false; $('#instr').classList.remove('off');
+    drawRoutes(nr); toast(`Rerouted from ${N[id].name}`); update(N[id]);
+  }
+}
+
+/* ---------- 4 · arrive ---------- */
+let post = { conf: null, suit: null };
+$('#conf').innerHTML = [1, 2, 3, 4, 5, 6, 7].map(n => `<button data-v="${n}" aria-label="${n} of 7">${n}</button>`).join('');
+$$('#conf button').forEach(b => b.onclick = () => { post.conf = b.dataset.v; $$('#conf button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+$$('#suit button').forEach(b => b.onclick = () => { post.suit = b.dataset.v; $$('#suit button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+$('#btnSaveArrive').onclick = () => { log('post-task', `confidence=${post.conf ?? 'na'}; suited=${post.suit ?? 'na'}`); toast('Saved on this phone.'); show('prefs'); };
+
+/* ---------- map editor ---------- */
+function startEditor() {
+  if (nav && !nav.done) { toast('End navigation first.'); return; }
+  editing = true; connectMode = false; connectFirst = null;
+  $('#dlgSettings').close();
+  show('edit');
+  [routeLayer, altLayer, userMarker].forEach(l => l && l.remove()); routeLayer = altLayer = userMarker = null;
+  blockedLayer.clearLayers(); EDGES.forEach(e => e.blocked = false);
+  drawBase(); fitAll();
+}
+$('#btnEditMap').onclick = startEditor;
+$('#edDone').onclick = () => { editing = false; connectMode = false; connectFirst = null; drawBase(); fillSelects(); show('prefs'); };
+$('#edAdd').onclick = () => {
+  let i = 1; while (N['P' + i]) i++;
+  const id = 'P' + i, c = map.getCenter(), p = toXY(c.lat, c.lng);
+  N[id] = { x: p.x, y: p.y, name: 'Point ' + i };
+  rebuildGraph(); saveMap(); drawBase();
+  toast('Point added in the middle of the map — drag it into place.');
+};
+$('#edConnect').onclick = () => { connectMode = true; connectFirst = null; drawBase(); toast('Tap the first point.'); };
+function nodeClick(id) {
+  if (!connectMode) { openNode(id); return; }
+  if (!connectFirst) { connectFirst = id; drawBase(); toast('Now tap the second point.'); return; }
+  if (id !== connectFirst && !edgeBetween(connectFirst, id)) {
+    EDGES.push({ a: connectFirst, b: id, name: 'Path', stairs: 0, slope: 0, noise: 'moderate', note: '', blocked: false, len: 0 });
+    rebuildGraph(); saveMap(); toast('Path added — tap it to set stairs, slope and noise.');
+  }
+  connectMode = false; connectFirst = null; drawBase();
+}
+let edNode = null, edEdge = null;
+function openNode(id) {
+  edNode = id; const n = N[id];
+  $('#ndName').value = n.name; $('#ndDest').checked = !!n.dest; $('#ndBench').checked = !!n.bench;
+  $('#dlgNode').showModal();
+}
+$('#ndSave').onclick = () => { const n = N[edNode]; n.name = $('#ndName').value.trim() || n.name; n.dest = $('#ndDest').checked; n.bench = $('#ndBench').checked; saveMap(); drawBase(); $('#dlgNode').close(); };
+$('#ndDelete').onclick = () => {
+  for (let i = EDGES.length - 1; i >= 0; i--) if (EDGES[i].a === edNode || EDGES[i].b === edNode) EDGES.splice(i, 1);
+  delete N[edNode]; rebuildGraph(); saveMap(); drawBase(); $('#dlgNode').close(); toast('Point deleted.');
+};
+function openEdge(e) {
+  edEdge = e;
+  $('#egName').value = e.name; $('#egStairs').value = e.stairs; $('#egSlope').value = e.slope; $('#egNoise').value = e.noise; $('#egNote').value = e.note || '';
+  $('#egLen').textContent = `${N[e.a].name} ↔ ${N[e.b].name} · ${Math.round(e.len)} m`;
+  $('#dlgEdge').showModal();
+}
+$('#egSave').onclick = () => { const e = edEdge; e.name = $('#egName').value.trim() || e.name; e.stairs = Math.max(0, +$('#egStairs').value || 0); e.slope = Math.max(0, +$('#egSlope').value || 0); e.noise = $('#egNoise').value; e.note = $('#egNote').value.trim(); saveMap(); drawBase(); $('#dlgEdge').close(); };
+$('#egDelete').onclick = () => { EDGES.splice(EDGES.indexOf(edEdge), 1); rebuildGraph(); saveMap(); drawBase(); $('#dlgEdge').close(); toast('Path deleted.'); };
+$('#edExport').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(mapData(), null, 2)], { type: 'application/json' }));
+  a.download = 'campus-map.json'; a.click();
+};
+$('#edImport').onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try { applyMapData(JSON.parse(await f.text())); saveMap(); drawBase(); fitAll(); toast('Campus map imported.'); }
+  catch (e) { toast('Could not read that file: ' + e.message); }
+  ev.target.value = '';
+};
+$('#edReset').onclick = () => { applyMapData(BUILTIN_MAP); try { localStorage.removeItem(MAP_KEY); } catch (e) {} drawBase(); fitAll(); toast('Built-in map restored.'); };
+
+/* ---------- settings ---------- */
+function openSettings() {
+  $('#setPid').value = S.pid; $('#setMode').value = S.mode; $('#setSource').value = S.source;
+  $('#setRadius').value = S.radius; $('#setOff').value = S.offThr; $('#setVib').checked = S.vib; $('#setSpeech').checked = S.speech;
+  $('#vibSupport').textContent = VIB_OK ? 'Vibration API available on this device.' : 'This browser has no Vibration API (e.g. iOS) — use an Android phone with Chrome.';
+  $('#dlgSettings').showModal();
+}
+$('#btnSettings').onclick = openSettings;
+$('#btnCloseSettings').onclick = () => {
+  const prevMode = S.mode;
+  S = { ...S, pid: $('#setPid').value.trim() || 'P00', mode: $('#setMode').value, source: $('#setSource').value,
+        radius: +$('#setRadius').value || 15, offThr: +$('#setOff').value || 25, vib: $('#setVib').checked, speech: $('#setSpeech').checked };
+  saveSettings(); applyModeUI(); $('#dlgSettings').close();
+  if (prevMode !== S.mode) { log('condition', S.mode); if (!nav || nav.done) show('prefs'); }
+};
+$$('.patterns button').forEach(b => b.onclick = () => {
+  if (VIB_OK) navigator.vibrate(PATTERNS[b.dataset.pat].v); else toast('No vibration on this device.');
+  log('pattern-test', b.dataset.pat);
+});
+$('#btnExport').onclick = () => {
+  const cols = ['t', 'pid', 'mode', 'source', 'event', 'detail', 'distance'];
+  const csv = [cols.join(','), ...LOG.map(r => cols.map(c => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = `campus-route-log-${S.pid}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`;
+  a.click();
+};
+$('#btnClearLog').onclick = () => { LOG = []; try { localStorage.removeItem('cr-log'); } catch (e) {} renderLog(); toast('Log cleared.'); };
+function renderLog() {
+  const v = $('#logView'); if (!v) return;
+  v.innerHTML = LOG.slice(-15).map(r => `<li>${r.t.slice(11, 19)} ${r.event}${r.distance ? ' @ ' + r.distance + ' m' : ''}${r.detail ? ' — ' + r.detail : ''}</li>`).join('');
+}
+
+/* ---------- boot ---------- */
+fillSelects(); applyModeUI(); renderLog(); show('prefs');
+</script>
+</body>
+</html>
