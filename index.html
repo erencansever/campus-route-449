@@ -124,7 +124,7 @@
         <label class="chip"><input type="checkbox" id="p-rest"><span>Rest stops</span></label>
         <label class="chip"><input type="checkbox" id="p-quiet"><span>Quieter paths</span></label>
       </div>
-      <p class="note">Steep = steeper than 1:12 (8.3%), the ramp guideline used in TS 9111.</p>
+      <p class="note">Steep = harder than a standard wheelchair ramp (more than about 8%).</p>
     </div>
     <button id="btnFind" class="primary">Find routes</button>
   </section>
@@ -217,6 +217,20 @@
   <button id="btnEditMap" class="secondary">Edit campus map</button>
   <div class="row"><button id="btnExport" class="secondary">Export log (CSV)</button><button id="btnClearLog" class="ghost">Clear log</button></div>
   <button id="btnCloseSettings" class="primary">Done</button>
+</dialog>
+
+<!-- VIBRATION PRACTICE (added after the pilot) -->
+<dialog id="dlgPractice" aria-labelledby="h-prac">
+  <h2 id="h-prac">Feel the four signals</h2>
+  <p class="note">Tap each one before you start. You will feel the same buzz on the way.</p>
+  <div class="patterns" style="grid-template-columns:1fr">
+    <button data-prac="left">← Turn left · 2 short</button>
+    <button data-prac="right">→ Turn right · 1 long</button>
+    <button data-prac="arrive">✓ Arrived · 3 short</button>
+    <button data-prac="off">⚠ Off route · long-short-long</button>
+  </div>
+  <p id="pracNote" class="note"></p>
+  <button id="btnPracReady" class="primary">I'm ready — start</button>
 </dialog>
 
 <!-- REPORT OBSTACLE -->
@@ -571,7 +585,7 @@ function explain(opt, ref) {
   if (s.stairs) out.push(`Includes ${s.stairs} stairs (${s.stairNames.join(', ')})`);
   else if (ref && stats(ref.route).stairs) out.push(`Avoids ${stats(ref.route).stairs} stairs (${stats(ref.route).stairNames.join(', ')})`);
   else out.push('No stairs');
-  out.push(s.maxSlope > STEEP ? `Steep: ${s.maxSlope}% on ${s.steepNames.join(', ')} (steeper than 1:12)` : `Steepest part ${s.maxSlope}% — within the 1:12 ramp guideline`);
+  out.push(s.maxSlope > STEEP ? `Steep: ${s.maxSlope}% on ${s.steepNames.join(', ')} — harder than a wheelchair ramp` : s.maxSlope === 0 ? 'Flat all the way' : `Gentle slopes only — steepest ${s.maxSlope}%, easier than a wheelchair ramp`);
   out.push(s.loud.length ? `Passes ${s.loud.map(e => e.name + (e.note ? ' (' + e.note + ')' : '')).join(', ')}` : 'No loud segments');
   out.push(s.benches.length ? `${s.benches.length} rest bench${s.benches.length > 1 ? 'es' : ''} on the way` : 'No benches on the way');
   if (ref) { const rs = stats(ref.route), dm = Math.round(s.len - rs.len);
@@ -593,7 +607,7 @@ function renderCompare() {
       <div class="stats">
         <div class="stat"><b>${Math.round(s.len)} m</b>distance</div>
         <div class="stat ${s.stairs ? 'bad' : ''}"><b>${s.stairs}</b>stairs</div>
-        <div class="stat ${s.maxSlope > STEEP ? 'warn' : ''}"><b>${s.maxSlope}%</b>steepest</div>
+        <div class="stat ${s.maxSlope > STEEP ? 'warn' : ''}"><b>${s.maxSlope > STEEP ? 'Steep' : s.maxSlope === 0 ? 'Flat' : 'Gentle'}</b>slope · ${s.maxSlope}%</div>
         <div class="stat ${s.loud.length ? 'loud' : ''}"><b>${s.loud.length ? 'Loud' : s.moderate ? 'Medium' : 'Quiet'}</b>noise</div>
         <div class="stat"><b>${s.benches.length}</b>benches</div>
         <div class="stat"><b>${o.route.turns.length}</b>turns</div>
@@ -607,7 +621,22 @@ function renderCompare() {
   if (plan.options.length) drawRoutes(plan.options[plan.chosen].route, plan.options.find((o, i) => i !== plan.chosen)?.route);
 }
 $('#btnBackPrefs').onclick = () => show('prefs');
-$('#btnStart').onclick = () => startNav(plan.options[plan.chosen]);
+let practicedFor = null;   // participant ID that has done the vibration practice
+$('#btnStart').onclick = () => {
+  const opt = plan.options[plan.chosen];
+  if (S.mode === 'aware' && S.vib && practicedFor !== S.pid) {
+    $('#pracNote').textContent = VIB_OK ? '' : 'This phone cannot vibrate — you will get sound and screen cues.';
+    $('#dlgPractice').showModal();
+    $('#btnPracReady').onclick = () => { practicedFor = S.pid; $('#dlgPractice').close(); log('practice-done'); startNav(opt); };
+    return;
+  }
+  startNav(opt);
+};
+$$('#dlgPractice [data-prac]').forEach(b => b.onclick = () => {
+  const k = b.dataset.prac;
+  if (VIB_OK && S.vib) navigator.vibrate(PATTERNS[k].v);
+  log('practice', k);
+});
 
 /* ---------- 3 · navigate ---------- */
 let wakeLock = null;
@@ -922,7 +951,7 @@ $('#btnCloseSettings').onclick = () => {
   saveSettings(); applyModeUI(); $('#dlgSettings').close();
   if (prevMode !== S.mode) { log('condition', S.mode); if (!nav || nav.done) show('prefs'); }
 };
-$$('.patterns button').forEach(b => b.onclick = () => {
+$$('.patterns [data-pat]').forEach(b => b.onclick = () => {
   if (VIB_OK) navigator.vibrate(PATTERNS[b.dataset.pat].v); else toast('No vibration on this device.');
   log('pattern-test', b.dataset.pat);
 });
