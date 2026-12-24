@@ -95,12 +95,27 @@
   .ed-pin span{display:block;width:22px;height:22px;border-radius:50%;background:#e36414;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
   .ed-pin.sel span{background:#2563eb;transform:scale(1.25)}
   .filebtn{display:flex;align-items:center;justify-content:center;min-height:52px;font-size:17px;font-weight:700;border-radius:12px;background:#fff;color:var(--brand);border:2px solid var(--brand);margin-top:14px;cursor:pointer}
+  .keyline{font-size:15px;font-weight:800;margin-top:6px;color:var(--ink)}
+  .keyline .bad{color:var(--bad)} .keyline .ok{color:var(--ok)}
+  .instr.off{animation:offpulse 1s ease-in-out infinite}
+  @keyframes offpulse{0%,100%{background:var(--bad)}50%{background:#7a0f0b}}
+  .persona{background:#fff;border:2px solid var(--brand);border-radius:16px;padding:16px;margin:8px 0 4px;font-size:17px}
+  .persona b{display:block;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+  .q{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .q p{margin:0 0 8px;font-weight:600}
+  .opts{display:flex;flex-wrap:wrap;gap:6px}
+  .opts button{flex:1 1 auto;min-height:44px;border:2px solid var(--line);background:#fff;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;padding:0 8px}
+  .opts button[aria-pressed="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .q input[type=range]{width:100%}
+  .scale5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  textarea{width:100%;min-height:80px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:10px}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 </head>
 <body>
 <header>
   <h1>Campus Route</h1>
+  <span id="bandBadge" class="mode" hidden>⌚ Band</span>
   <span id="modeBadge" class="mode">Barrier-aware</span>
   <button id="btnSettings" class="iconbtn" aria-label="Study settings">⚙</button>
 </header>
@@ -166,6 +181,50 @@
     <button id="btnEnd" class="ghost">End navigation</button>
   </section>
 
+  <!-- STUDY: task card -->
+  <section id="s-task" class="screen" aria-labelledby="h-task" hidden>
+    <h2 id="h-task" tabindex="-1">Task</h2>
+    <div class="persona" id="personaText"></div>
+    <p class="note">Plan the route in the app, start it and follow the cues until you arrive. Then answer a few short questions.</p>
+    <button id="btnTaskBegin" class="primary">Begin task</button>
+  </section>
+
+  <!-- STUDY: post-task questions -->
+  <section id="s-quest" class="screen" aria-labelledby="h-quest" hidden>
+    <h2 id="h-quest" tabindex="-1">About the route you just took</h2>
+    <div id="questRoute"></div>
+    <h3>System Usability Scale</h3>
+    <p class="note">1 = strongly disagree · 5 = strongly agree</p>
+    <div id="questSUS"></div>
+    <h3>Workload (NASA-TLX)</h3>
+    <p class="note">Move each slider: left = very low, right = very high. For performance: left = perfect, right = failure.</p>
+    <div id="questTLX"></div>
+    <button id="btnQuestSave" class="primary">Save answers</button>
+  </section>
+
+  <!-- STUDY: done -->
+  <section id="s-done" class="screen" aria-labelledby="h-done" hidden>
+    <div class="big-ok" aria-hidden="true">✓</div>
+    <h2 id="h-done" tabindex="-1" style="text-align:center">Session complete — thank you!</h2>
+    <p id="doneSummary" class="note" style="text-align:center"></p>
+    <button id="btnDoneExport" class="secondary">Export study data (CSV)</button>
+    <button id="btnDoneNext" class="primary">Next participant</button>
+    <button id="btnDoneExit" class="ghost">Leave study mode</button>
+  </section>
+
+  <!-- DEMO DAY feedback -->
+  <section id="s-feedback" class="screen" aria-labelledby="h-fb" hidden>
+    <h2 id="h-fb" tabindex="-1">Demo Day feedback</h2>
+    <p class="note">Anonymous · takes 30 seconds · no names</p>
+    <div class="q"><p>How easy was it to understand the route options?</p><div class="opts scale5" data-fb="clarity"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button></div><div class="scale-labels"><span>very hard</span><span>very easy</span></div></div>
+    <div class="q"><p>Could you tell left from right by vibration alone?</p><div class="opts" data-fb="haptic"><button>Yes</button><button>Sometimes</button><button>No</button><button>Didn't try</button></div></div>
+    <div class="q"><p>Which part helped you most?</p><div class="opts" data-fb="best"><button>Route comparison</button><button>Vibration cues</button><button>Wristband</button><button>Voice</button></div></div>
+    <div class="q"><p>What would you change? (optional)</p><textarea id="fbText" maxlength="400"></textarea></div>
+    <button id="btnFbSave" class="primary">Send feedback</button>
+    <button id="btnFbExport" class="secondary">Export feedback (CSV) · <span id="fbCount">0</span></button>
+    <button id="btnFbExit" class="ghost">Back to the app</button>
+  </section>
+
   <!-- MAP EDITOR -->
   <section id="s-edit" class="screen" aria-labelledby="h-edit" hidden>
     <h2 id="h-edit" tabindex="-1">Edit campus map</h2>
@@ -214,9 +273,27 @@
     <button data-pat="arrive">Arrived · 3 short</button><button data-pat="off">Off route · L-S-L</button>
   </div>
   <p id="vibSupport" class="note"></p>
+  <h3>Wristband (ESP32)</h3>
+  <p id="bandStatus" class="note">Not connected — phone vibration only</p>
+  <button id="btnBand" class="secondary">Connect wristband</button>
+  <label class="chip" style="margin:10px 0 0"><input type="checkbox" id="setPhoneToo"><span>Phone also vibrates when the wristband is on</span></label>
+  <h3>Study &amp; Demo Day</h3>
+  <button id="btnStudy" class="secondary">Start study session</button>
+  <button id="btnStudyExport" class="secondary">Export study data (CSV)</button>
+  <button id="btnFeedback" class="secondary">Demo Day feedback mode</button>
+  <h3>Map</h3>
   <button id="btnEditMap" class="secondary">Edit campus map</button>
   <div class="row"><button id="btnExport" class="secondary">Export log (CSV)</button><button id="btnClearLog" class="ghost">Clear log</button></div>
   <button id="btnCloseSettings" class="primary">Done</button>
+</dialog>
+
+<!-- STUDY START -->
+<dialog id="dlgStudy" aria-labelledby="h-study">
+  <h2 id="h-study">New study session</h2>
+  <label class="field">Participant code (P01, P02 …)<input type="text" id="stPid" autocomplete="off" placeholder="P01"></label>
+  <label class="chip" style="margin-bottom:8px"><input type="checkbox" id="stConsent"><span>Signed consent form collected</span></label>
+  <p id="stOrder" class="note"></p>
+  <div class="row"><button id="btnStCancel" class="ghost">Cancel</button><button id="btnStGo" class="primary">Start session</button></div>
 </dialog>
 
 <!-- VIBRATION PRACTICE (added after the pilot) -->
@@ -442,7 +519,7 @@ function stats(r) {
 const fmtMin = s => Math.max(1, Math.round(s / 60)) + ' min';
 
 /* ---------- state ---------- */
-const DEF = { pid: 'P00', mode: 'aware', source: 'sim', vib: true, speech: true, radius: 15, offThr: 25, basemap: 'Street map' };
+const DEF = { pid: 'P00', mode: 'aware', source: 'sim', vib: true, speech: true, radius: 15, offThr: 25, basemap: 'Street map', phoneToo: false };
 let S = { ...DEF };
 try { S = { ...DEF, ...JSON.parse(localStorage.getItem('cr-settings') || '{}') }; } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem('cr-settings', JSON.stringify(S)); } catch (e) {} };
@@ -556,6 +633,7 @@ $('#btnFind').onclick = () => {
   if (plan.from === plan.to) { toast('Start and destination are the same.'); return; }
   plan.prefs = { stepFree: $('#p-stepfree').checked, noSteep: $('#p-nosteep').checked, rest: $('#p-rest').checked, quiet: $('#p-quiet').checked };
   buildOptions();
+  studyOnCompare();
   log('plan', `${N[plan.from].name} -> ${N[plan.to].name}; prefs=${Object.keys(plan.prefs).filter(k => plan.prefs[k]).join('+') || 'none'}`);
   show('compare'); renderCompare();
 };
@@ -604,6 +682,7 @@ function renderCompare() {
     const ref = o.kind === 'pref' ? plan.options[1] : null;
     return `<button class="card" aria-pressed="${i === plan.chosen}" data-i="${i}">
       <div class="title"><span>${o.label} · ${fmtMin(s.time)}</span>${tag}</div>
+      <div class="keyline"><span class="${s.stairs ? 'bad' : 'ok'}">${s.stairs ? s.stairs + ' stairs' : 'No stairs'}</span> · <span class="${s.maxSlope > STEEP ? 'bad' : 'ok'}">${s.maxSlope > STEEP ? 'Steep' : s.maxSlope === 0 ? 'Flat' : 'Gentle'}</span> · ${s.loud.length ? 'Loud parts' : 'Not loud'}</div>
       <div class="stats">
         <div class="stat"><b>${Math.round(s.len)} m</b>distance</div>
         <div class="stat ${s.stairs ? 'bad' : ''}"><b>${s.stairs}</b>stairs</div>
@@ -624,19 +703,205 @@ $('#btnBackPrefs').onclick = () => show('prefs');
 let practicedFor = null;   // participant ID that has done the vibration practice
 $('#btnStart').onclick = () => {
   const opt = plan.options[plan.chosen];
+  studyOnStart(opt);
   if (S.mode === 'aware' && S.vib && practicedFor !== S.pid) {
     $('#pracNote').textContent = VIB_OK ? '' : 'This phone cannot vibrate — you will get sound and screen cues.';
+    if (rec) rec.tPrac = Date.now();
     $('#dlgPractice').showModal();
-    $('#btnPracReady').onclick = () => { practicedFor = S.pid; $('#dlgPractice').close(); log('practice-done'); startNav(opt); };
+    $('#btnPracReady').onclick = () => { practicedFor = S.pid; $('#dlgPractice').close(); log('practice-done'); if (rec && rec.tPrac) rec.practiceMs = Date.now() - rec.tPrac; startNav(opt); };
     return;
   }
   startNav(opt);
 };
 $$('#dlgPractice [data-prac]').forEach(b => b.onclick = () => {
   const k = b.dataset.prac;
-  if (VIB_OK && S.vib) navigator.vibrate(PATTERNS[k].v);
-  log('practice', k);
+  log('practice', k + ' via ' + buzz(k));
 });
+
+/* ---------- wristband (ESP32 over Web Bluetooth) ---------- */
+const BAND_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const BAND_CHAR    = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+const BAND_CODE = { left: 'L', right: 'R', arrive: 'A', off: 'O' };
+let band = null;
+async function connectBand() {
+  if (!navigator.bluetooth) { toast('Web Bluetooth is not available here — use Chrome on Android over HTTPS.'); return; }
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ name: 'CampusBand' }], optionalServices: [BAND_SERVICE] });
+    const server = await dev.gatt.connect();
+    const ch = await (await server.getPrimaryService(BAND_SERVICE)).getCharacteristic(BAND_CHAR);
+    band = { dev, ch };
+    dev.addEventListener('gattserverdisconnected', () => { band = null; bandUI(); log('band-disconnected'); toast('Wristband disconnected — the phone vibrates instead.'); });
+    bandUI(); log('band-connected'); sendBand('arrive'); toast('Wristband connected.');
+  } catch (e) { if (e.name !== 'NotFoundError') toast('Wristband: ' + e.message); }
+}
+function sendBand(kind) {
+  if (!band) return false;
+  const data = new TextEncoder().encode(BAND_CODE[kind]);
+  const w = band.ch.writeValueWithoutResponse ? band.ch.writeValueWithoutResponse(data) : band.ch.writeValue(data);
+  w.catch(err => log('band-error', err.message));
+  return true;
+}
+function bandUI() {
+  $('#bandBadge').hidden = !band;
+  $('#bandStatus').textContent = band ? 'Connected: CampusBand (left / right motors)' : 'Not connected — phone vibration only';
+  $('#btnBand').textContent = band ? 'Disconnect wristband' : 'Connect wristband';
+}
+$('#btnBand').onclick = () => { if (band) { try { band.dev.gatt.disconnect(); } catch (e) {} band = null; bandUI(); } else connectBand(); };
+// one place for every buzz: wristband first, phone as fallback (or both if chosen)
+function buzz(kind) {
+  if (!S.vib) return 'off';
+  const onBand = sendBand(kind);
+  if ((!onBand || S.phoneToo) && VIB_OK) navigator.vibrate(PATTERNS[kind].v);
+  return onBand ? (S.phoneToo ? 'band+phone' : 'band') : (VIB_OK ? 'phone' : 'none');
+}
+
+/* ---------- study mode (Part A, within subjects, counterbalanced) ---------- */
+const SCEN = {
+  S1: { from: 'G', to: 'IC', req: { stairs: true, steep: false },
+        text: '<b>Persona · Selin</b>You are pushing a baby stroller and <u>cannot use stairs</u>. Go from the <b style="display:inline;text-transform:none;font-size:17px;color:inherit">Main Gate</b> to the <b style="display:inline;text-transform:none;font-size:17px;color:inherit">Information Center</b>.' },
+  S2: { from: 'G', to: 'P2', req: { stairs: true, steep: true },
+        text: '<b>Persona · Emre</b>You use a manual wheelchair: <u>no stairs</u> and <u>no steep slopes</u>. Go from the <b style="display:inline;text-transform:none;font-size:17px;color:inherit">Main Gate</b> to <b style="display:inline;text-transform:none;font-size:17px;color:inherit">FENS-B</b>.' }
+};
+const ORDERS = [[['baseline', 'S1'], ['aware', 'S2']], [['aware', 'S1'], ['baseline', 'S2']], [['baseline', 'S2'], ['aware', 'S1']], [['aware', 'S2'], ['baseline', 'S1']]];
+const SUS_ITEMS = ['I think that I would like to use this system frequently.', 'I found the system unnecessarily complex.', 'I thought the system was easy to use.', 'I think that I would need the support of a technical person to be able to use this system.', 'I found the various functions in this system were well integrated.', 'I thought there was too much inconsistency in this system.', 'I would imagine that most people would learn to use this system very quickly.', 'I found the system very cumbersome to use.', 'I felt very confident using the system.', 'I needed to learn a lot of things before I could get going with this system.'];
+const TLX_ITEMS = [['mental', 'Mental demand: how mentally demanding was the task?'], ['physical', 'Physical demand: how physically demanding was the task?'], ['temporal', 'Temporal demand: how hurried or rushed was the pace?'], ['performance', 'Performance: how successful were you? (left = perfect)'], ['effort', 'Effort: how hard did you have to work?'], ['frustration', 'Frustration: how insecure, irritated or stressed were you?']];
+const ROUTE_Q = [
+  ['stairs', 'How many stairs were on the route you took?', ['0', '1–10', 'More than 10', "Don't know"]],
+  ['steep', 'Did your route include a steep slope?', ['Yes', 'No', "Don't know"]],
+  ['loud', 'Did your route pass a loud area?', ['Yes', 'No', "Don't know"]],
+  ['fit', 'Could your persona take this route without help?', ['Yes', 'No', "Don't know"]]
+];
+let study = null, rec = null;
+let STUDY_ROWS = [];
+try { STUDY_ROWS = JSON.parse(localStorage.getItem('cr-study') || '[]'); } catch (e) {}
+const pidNum = pid => parseInt(String(pid).replace(/\D/g, ''), 10) || 1;
+function openStudyDialog() {
+  const next = 'P' + String(STUDY_ROWS.reduce((m, r) => Math.max(m, pidNum(r.pid)), 0) + 1).padStart(2, '0');
+  $('#stPid').value = next; $('#stConsent').checked = false; showOrder();
+  $('#dlgSettings').open && $('#dlgSettings').close();
+  $('#dlgStudy').showModal();
+}
+function showOrder() {
+  const o = ORDERS[(pidNum($('#stPid').value) - 1) % 4];
+  $('#stOrder').textContent = 'Order: ' + o.map(([c, sc], i) => `${i + 1}) ${c === 'aware' ? 'Barrier-aware' : 'Baseline'} · ${sc}`).join('   ');
+}
+$('#stPid').oninput = showOrder;
+$('#btnStudy').onclick = openStudyDialog;
+$('#btnStCancel').onclick = () => $('#dlgStudy').close();
+$('#btnStGo').onclick = () => {
+  const pid = $('#stPid').value.trim().toUpperCase();
+  if (!/^P\d+$/.test(pid)) { toast('Use a code like P07.'); return; }
+  if (!$('#stConsent').checked) { toast('Collect the signed consent form first.'); return; }
+  if (STUDY_ROWS.some(r => r.pid === pid)) { toast(pid + ' already has data — use the next code.'); return; }
+  const order = (pidNum(pid) - 1) % 4;
+  study = { pid, order, tasks: ORDERS[order], i: 0 };
+  S.pid = pid; S.source = 'sim'; saveSettings();
+  practicedFor = null;
+  EDGES.forEach(e => e.blocked = false); if (blockedLayer) blockedLayer.clearLayers();
+  $('#dlgStudy').close();
+  log('study-start', `order=${order + 1}: ${study.tasks.map(t => t.join('/')).join(', ')}`);
+  runTask();
+};
+function runTask() {
+  const [cond, sc] = study.tasks[study.i];
+  S.mode = cond; saveSettings(); applyModeUI();
+  $('#h-task').textContent = `Task ${study.i + 1} of 2`;
+  $('#personaText').innerHTML = SCEN[sc].text;
+  show('task');
+}
+$('#btnTaskBegin').onclick = () => {
+  const [cond, sc] = study.tasks[study.i];
+  rec = { pid: study.pid, order: study.order + 1, task: study.i + 1, condition: cond, scenario: sc, tBegin: Date.now() };
+  $('#from').value = SCEN[sc].from; $('#to').value = SCEN[sc].to;
+  $('#from').disabled = $('#to').disabled = true;
+  ['#p-stepfree', '#p-nosteep', '#p-rest', '#p-quiet'].forEach(id => $(id).checked = false);
+  log('task-begin', `${cond} ${sc}`);
+  show('prefs');
+};
+function studyOnCompare() { if (study && rec) { rec.tCompare = Date.now(); rec.prefs = Object.keys(plan.prefs).filter(k => plan.prefs[k]).join('+') || 'none'; } }
+function studyOnStart(opt) {
+  if (!(study && rec)) return;
+  const st = stats(opt.route);
+  Object.assign(rec, { tStart: Date.now(), routeKind: opt.kind, routeM: Math.round(st.len), stairs: st.stairs, maxSlope: st.maxSlope, loud: st.loud.length });
+}
+function studyOnArrive() { if (study && rec) Object.assign(rec, { tArrive: Date.now(), offRoute: nav.offCount, cues: nav.cues, missed: nav.missed }); }
+function renderQuest() {
+  const btns = (key, opts) => `<div class="opts" data-q="${key}">${opts.map(o => `<button>${o}</button>`).join('')}</div>`;
+  $('#questRoute').innerHTML = ROUTE_Q.map(([k, q, o]) => `<div class="q"><p>${q}</p>${btns(k, o)}</div>`).join('');
+  $('#questSUS').innerHTML = SUS_ITEMS.map((q, i) => `<div class="q"><p>${i + 1}. ${q}</p><div class="opts scale5" data-q="sus${i + 1}">${[1, 2, 3, 4, 5].map(n => `<button>${n}</button>`).join('')}</div></div>`).join('');
+  $('#questTLX').innerHTML = TLX_ITEMS.map(([k, q]) => `<div class="q"><p>${q}</p><input type="range" min="0" max="100" step="5" value="50" data-tlx="${k}" aria-label="${q}"><div class="scale-labels"><span>very low</span><span id="v-${k}">50</span><span>very high</span></div></div>`).join('');
+  $$('#s-quest .opts').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => { g.dataset.v = b.textContent; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
+  $$('#s-quest [data-tlx]').forEach(r => { r.dataset.touched = ''; r.oninput = () => { $('#v-' + r.dataset.tlx).textContent = r.value; r.dataset.touched = '1'; }; });
+  document.querySelector('main').scrollTop = 0;
+}
+$('#btnQuestSave').onclick = () => {
+  const missing = $$('#s-quest .opts').filter(g => !g.dataset.v);
+  if (missing.length) { toast(`Please answer all questions (${missing.length} left).`); missing[0].scrollIntoView({ block: 'center' }); return; }
+  const a = k => $(`#s-quest [data-q="${k}"]`).dataset.v;
+  const req = SCEN[rec.scenario].req;
+  const truth = {
+    stairs: rec.stairs === 0 ? '0' : rec.stairs <= 10 ? '1–10' : 'More than 10',
+    steep: rec.maxSlope > STEEP ? 'Yes' : 'No',
+    loud: rec.loud > 0 ? 'Yes' : 'No',
+    fit: (rec.stairs === 0 && (!req.steep || rec.maxSlope <= STEEP)) ? 'Yes' : 'No'
+  };
+  let correct = 0; ROUTE_Q.forEach(([k]) => { rec['q_' + k] = a(k); if (a(k) === truth[k]) correct++; });
+  let sus = 0; for (let i = 1; i <= 10; i++) { const v = +a('sus' + i); rec['sus' + i] = v; sus += i % 2 ? v - 1 : 5 - v; }
+  const tlx = {}; $$('#s-quest [data-tlx]').forEach(r => tlx[r.dataset.tlx] = +r.value);
+  const row = {
+    pid: rec.pid, order: rec.order, task: rec.task, condition: rec.condition, scenario: rec.scenario, prefs_selected: rec.prefs ?? '',
+    route_kind: rec.routeKind, route_m: rec.routeM, route_stairs: rec.stairs, route_max_slope: rec.maxSlope, route_loud_segments: rec.loud,
+    route_fits_persona: truth.fit === 'Yes' ? 1 : 0,
+    decision_s: rec.tStart && rec.tCompare ? ((rec.tStart - rec.tCompare) / 1000).toFixed(1) : '',
+    task_s: rec.tArrive ? ((rec.tArrive - rec.tBegin - (rec.practiceMs || 0)) / 1000).toFixed(1) : '',
+    practice_s: rec.practiceMs ? (rec.practiceMs / 1000).toFixed(1) : '',
+    off_route: rec.offRoute, cues: rec.cues, missed_turns: rec.missed, haptic_output: rec.condition === 'aware' ? (band ? (S.phoneToo ? 'band+phone' : 'band') : 'phone') : 'none',
+    q_stairs: rec.q_stairs, q_steep: rec.q_steep, q_loud: rec.q_loud, q_fit: rec.q_fit, understanding_correct_of_4: correct,
+    confidence_1_7: rec.conf ?? '', suited: rec.suit ?? '',
+    sus_score: (sus * 2.5).toFixed(1), ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['sus' + (i + 1), rec['sus' + (i + 1)]])),
+    tlx_raw_mean: (Object.values(tlx).reduce((x, y) => x + y, 0) / 6).toFixed(1), ...Object.fromEntries(Object.entries(tlx).map(([k, v]) => ['tlx_' + k, v])),
+    timestamp: new Date().toISOString()
+  };
+  STUDY_ROWS.push(row);
+  try { localStorage.setItem('cr-study', JSON.stringify(STUDY_ROWS)); } catch (e) {}
+  log('task-saved', `${row.condition} ${row.scenario}; correct=${correct}/4; SUS=${row.sus_score}; TLX=${row.tlx_raw_mean}`);
+  rec = null; study.i++;
+  if (study.i < study.tasks.length) { runTask(); return; }
+  $('#doneSummary').textContent = `${study.pid} · both tasks saved · ${STUDY_ROWS.length} rows on this phone`;
+  log('study-end', study.pid);
+  study = null; $('#from').disabled = $('#to').disabled = false;
+  show('done');
+};
+function downloadCSV(rows, name) {
+  if (!rows.length) { toast('Nothing to export yet.'); return; }
+  const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];
+  const csv = [cols.join(','), ...rows.map(r => cols.map(c => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = `${name}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`; a.click();
+}
+$('#btnStudyExport').onclick = $('#btnDoneExport').onclick = () => downloadCSV(STUDY_ROWS, 'campus-route-study');
+$('#btnDoneNext').onclick = openStudyDialog;
+$('#btnDoneExit').onclick = () => show('prefs');
+
+/* ---------- Demo Day feedback ---------- */
+let FB = [];
+try { FB = JSON.parse(localStorage.getItem('cr-feedback') || '[]'); } catch (e) {}
+function resetFeedback() {
+  $$('#s-feedback .opts').forEach(g => { delete g.dataset.v; g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); });
+  $('#fbText').value = ''; $('#fbCount').textContent = FB.length;
+}
+$$('#s-feedback .opts').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => { g.dataset.v = b.textContent; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
+$('#btnFeedback').onclick = () => { $('#dlgSettings').close(); resetFeedback(); show('feedback'); };
+$('#btnFbSave').onclick = () => {
+  const v = k => $(`#s-feedback [data-fb="${k}"]`).dataset.v || '';
+  if (!v('clarity') || !v('haptic')) { toast('Please answer the first two questions.'); return; }
+  FB.push({ n: FB.length + 1, clarity_1_5: v('clarity'), haptic_left_right: v('haptic'), most_helpful: v('best'), comment: $('#fbText').value.trim(), timestamp: new Date().toISOString() });
+  try { localStorage.setItem('cr-feedback', JSON.stringify(FB)); } catch (e) {}
+  toast('Thank you! Feedback saved.'); resetFeedback(); document.querySelector('main').scrollTop = 0;
+};
+$('#btnFbExport').onclick = () => downloadCSV(FB, 'campus-route-demoday-feedback');
+$('#btnFbExit').onclick = () => show('prefs');
 
 /* ---------- 3 · navigate ---------- */
 let wakeLock = null;
@@ -653,7 +918,8 @@ function startNav(opt) {
   show('nav');
   drawRoutes(r);
   $('#simCtl').hidden = S.source !== 'sim';
-  $$('#simCtl [data-speed]').forEach(b => b.setAttribute('aria-pressed', b.dataset.speed === '3'));
+  if (study) nav.speed = 8;   // study sessions use a fixed simulated walking speed
+  $$('#simCtl [data-speed]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.speed === nav.speed));
   $('#btnPause').textContent = 'Pause';
   $('#cueBadge').textContent = '';
   keepAwake();
@@ -708,11 +974,12 @@ function cue(kind, d) {
   nav.cues++;
   const el = $('#instr');
   el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 700);
+  let out = 'visual';
   if (S.mode === 'aware') {
-    if (S.vib && VIB_OK) navigator.vibrate(PATTERNS[kind].v);
-    $('#cueBadge').textContent = `Vibrates: ${PATTERNS[kind].label}`;
+    out = buzz(kind);
+    $('#cueBadge').textContent = `Vibrates: ${PATTERNS[kind].label}${band ? ' · wristband' : ''}`;
   }
-  log('cue:' + kind, '', d);
+  log('cue:' + kind, out, d);
 }
 function speak(text) {
   if (S.mode !== 'aware' || !S.speech || !('speechSynthesis' in window)) return;
@@ -730,7 +997,9 @@ function update(pos) {
       nav.offRoute = true; nav.offCount++;
       $('#instr').classList.add('off'); $('#arrow').textContent = '⚠';
       $('#instrMain').textContent = 'Off route'; $('#instrSub').textContent = 'Head back to the blue line';
-      cue('off', pr.d); speak('You are off route. Head back to the highlighted path.');
+      cue('off', pr.d); speak('You are off route. Head back to the highlighted path.'); nav.lastOff = Date.now();
+    } else if (nav.offRoute && Date.now() - (nav.lastOff || 0) > 8000) {
+      cue('off', pr.d); nav.lastOff = Date.now();   // keep reminding until back on route (pilot change)
     }
     return;
   }
@@ -782,6 +1051,7 @@ function arrive() {
   cue('arrive', dist(pointAt(nav.route, nav.along), nav.route.points[nav.route.points.length - 1]));
   speak('You have arrived.');
   stopNav();
+  studyOnArrive();
   const secs = Math.round((Date.now() - nav.start) / 1000);
   log('arrived', `${secs}s; off-route=${nav.offCount}; missed=${nav.missed}`);
   $('#arriveSummary').textContent = `${nav.route.points[nav.route.points.length - 1].name} · ${Math.floor(secs / 60)} min ${secs % 60} s · off route ${nav.offCount}×`;
@@ -873,7 +1143,14 @@ let post = { conf: null, suit: null };
 $('#conf').innerHTML = [1, 2, 3, 4, 5, 6, 7].map(n => `<button data-v="${n}" aria-label="${n} of 7">${n}</button>`).join('');
 $$('#conf button').forEach(b => b.onclick = () => { post.conf = b.dataset.v; $$('#conf button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
 $$('#suit button').forEach(b => b.onclick = () => { post.suit = b.dataset.v; $$('#suit button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
-$('#btnSaveArrive').onclick = () => { log('post-task', `confidence=${post.conf ?? 'na'}; suited=${post.suit ?? 'na'}`); toast('Saved on this phone.'); show('prefs'); };
+$('#btnSaveArrive').onclick = () => {
+  log('post-task', `confidence=${post.conf ?? 'na'}; suited=${post.suit ?? 'na'}`);
+  if (study && rec) {
+    if (!post.conf || !post.suit) { toast('Please answer both questions.'); return; }
+    rec.conf = post.conf; rec.suit = post.suit; renderQuest(); show('quest'); return;
+  }
+  toast('Saved on this phone.'); show('prefs');
+};
 
 /* ---------- map editor ---------- */
 function startEditor() {
@@ -939,7 +1216,7 @@ $('#edReset').onclick = () => { applyMapData(BUILTIN_MAP); try { localStorage.re
 /* ---------- settings ---------- */
 function openSettings() {
   $('#setPid').value = S.pid; $('#setMode').value = S.mode; $('#setSource').value = S.source;
-  $('#setRadius').value = S.radius; $('#setOff').value = S.offThr; $('#setVib').checked = S.vib; $('#setSpeech').checked = S.speech;
+  $('#setRadius').value = S.radius; $('#setOff').value = S.offThr; $('#setVib').checked = S.vib; $('#setSpeech').checked = S.speech; $('#setPhoneToo').checked = !!S.phoneToo; bandUI();
   $('#vibSupport').textContent = VIB_OK ? 'Vibration API available on this device.' : 'This browser has no Vibration API (e.g. iOS) — use an Android phone with Chrome.';
   $('#dlgSettings').showModal();
 }
@@ -947,13 +1224,14 @@ $('#btnSettings').onclick = openSettings;
 $('#btnCloseSettings').onclick = () => {
   const prevMode = S.mode;
   S = { ...S, pid: $('#setPid').value.trim() || 'P00', mode: $('#setMode').value, source: $('#setSource').value,
-        radius: +$('#setRadius').value || 15, offThr: +$('#setOff').value || 25, vib: $('#setVib').checked, speech: $('#setSpeech').checked };
+        radius: +$('#setRadius').value || 15, offThr: +$('#setOff').value || 25, vib: $('#setVib').checked, speech: $('#setSpeech').checked, phoneToo: $('#setPhoneToo').checked };
   saveSettings(); applyModeUI(); $('#dlgSettings').close();
   if (prevMode !== S.mode) { log('condition', S.mode); if (!nav || nav.done) show('prefs'); }
 };
 $$('.patterns [data-pat]').forEach(b => b.onclick = () => {
-  if (VIB_OK) navigator.vibrate(PATTERNS[b.dataset.pat].v); else toast('No vibration on this device.');
-  log('pattern-test', b.dataset.pat);
+  const out = buzz(b.dataset.pat);
+  if (out === 'none') toast('No vibration on this device and no wristband connected.');
+  log('pattern-test', b.dataset.pat + ' via ' + out);
 });
 $('#btnExport').onclick = () => {
   const cols = ['t', 'pid', 'mode', 'source', 'event', 'detail', 'distance'];
