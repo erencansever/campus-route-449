@@ -18,8 +18,8 @@ import matplotlib.pyplot as plt
 MEASURES = [  # column, label, higher_is_better
     ("understanding_correct_of_4", "Route understanding (correct of 4)", True),
     ("confidence_1_7", "Confidence (1–7)", True),
-    ("sus_score", "SUS (0–100)", True),
-    ("tlx_raw_mean", "Raw NASA-TLX (0–100)", False),
+    ("umux_lite_0_100", "UMUX-LITE (0–100)", True),
+    ("ease_1_7", "Task ease, SEQ (1–7)", True),
     ("decision_s", "Decision time (s)", False),
     ("route_fits_persona", "Chosen route fits persona (0/1)", True),
 ]

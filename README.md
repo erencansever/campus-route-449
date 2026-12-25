@@ -18,7 +18,7 @@ Barrier-aware campus route planner with haptic turn guidance (Sabancı Universit
 User walks → phone GPS (Geolocation API) or simulated position → JavaScript snaps it to the route and checks a 15 m geofence before each turn → cue: **ESP32 wristband over Bluetooth LE** (left/right motor), plus arrow and voice. **Fallback:** if no wristband is connected, the phone's Vibration API plays the same patterns; without vibration support (iOS), audio and visual cues remain.
 
 ## Study mode
-⚙ → *Start study session* → participant code (P01, P02 …). Condition order and scenario are counterbalanced by code (4 orders). After each task the app asks 4 route-understanding questions (scored automatically), confidence (1–7), SUS and raw NASA-TLX. ⚙ → *Export study data (CSV)*.
+⚙ → *Start study session* → participant code (P01, P02 …). Condition order and scenario are counterbalanced by code (4 orders). After each task the app asks 4 route-understanding questions (scored automatically), confidence (1–7), usability (UMUX-LITE, 2 items) and task ease (Single Ease Question). ⚙ → *Export study data (CSV)*.
 
 ## Privacy
 Position is processed only in the browser; logs store events and distances, never coordinates. Obstacle photos stay on the phone.

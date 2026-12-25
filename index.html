@@ -108,8 +108,12 @@
   .opts button[aria-pressed="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
   .q input[type=range]{width:100%}
   .scale5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .scale7{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .scale7 button{padding:0;font-size:16px}
   textarea{width:100%;min-height:80px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:10px}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  /* study session: hide controls that would change the recorded route, speed or condition */
+  .in-study #btnSettings,.in-study #btnReport,.in-study #btnCheckpoint,.in-study #simCtl,.in-study #btnEnd{display:none !important}
 </style>
 </head>
 <body>
@@ -193,12 +197,8 @@
   <section id="s-quest" class="screen" aria-labelledby="h-quest" hidden>
     <h2 id="h-quest" tabindex="-1">About the route you just took</h2>
     <div id="questRoute"></div>
-    <h3>System Usability Scale</h3>
-    <p class="note">1 = strongly disagree · 5 = strongly agree</p>
-    <div id="questSUS"></div>
-    <h3>Workload (NASA-TLX)</h3>
-    <p class="note">Move each slider: left = very low, right = very high. For performance: left = perfect, right = failure.</p>
-    <div id="questTLX"></div>
+    <h3>Your experience</h3>
+    <div id="questUX"></div>
     <button id="btnQuestSave" class="primary">Save answers</button>
   </section>
 
@@ -291,7 +291,7 @@
 <dialog id="dlgStudy" aria-labelledby="h-study">
   <h2 id="h-study">New study session</h2>
   <label class="field">Participant code (P01, P02 …)<input type="text" id="stPid" autocomplete="off" placeholder="P01"></label>
-  <label class="chip" style="margin-bottom:8px"><input type="checkbox" id="stConsent"><span>Signed consent form collected</span></label>
+  <label class="chip" style="margin-bottom:8px"><input type="checkbox" id="stConsent"><span>Consent form completed</span></label>
   <p id="stOrder" class="note"></p>
   <div class="row"><button id="btnStCancel" class="ghost">Cancel</button><button id="btnStGo" class="primary">Start session</button></div>
 </dialog>
@@ -541,6 +541,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 const VIB_OK = 'vibrate' in navigator;
 
 function show(screen) {
+  document.body.classList.toggle('in-study', !!study);
   $$('.screen').forEach(s => s.hidden = s.id !== 's-' + screen);
   $$('nav.steps span').forEach(s => s.dataset.step === screen ? s.setAttribute('aria-current', 'step') : s.removeAttribute('aria-current'));
   const needMap = screen === 'compare' || screen === 'nav' || screen === 'edit';
@@ -763,8 +764,12 @@ const SCEN = {
         text: '<b>Persona · Emre</b>You use a manual wheelchair: <u>no stairs</u> and <u>no steep slopes</u>. Go from the <b style="display:inline;text-transform:none;font-size:17px;color:inherit">Main Gate</b> to <b style="display:inline;text-transform:none;font-size:17px;color:inherit">FENS-B</b>.' }
 };
 const ORDERS = [[['baseline', 'S1'], ['aware', 'S2']], [['aware', 'S1'], ['baseline', 'S2']], [['baseline', 'S2'], ['aware', 'S1']], [['aware', 'S2'], ['baseline', 'S1']]];
-const SUS_ITEMS = ['I think that I would like to use this system frequently.', 'I found the system unnecessarily complex.', 'I thought the system was easy to use.', 'I think that I would need the support of a technical person to be able to use this system.', 'I found the various functions in this system were well integrated.', 'I thought there was too much inconsistency in this system.', 'I would imagine that most people would learn to use this system very quickly.', 'I found the system very cumbersome to use.', 'I felt very confident using the system.', 'I needed to learn a lot of things before I could get going with this system.'];
-const TLX_ITEMS = [['mental', 'Mental demand: how mentally demanding was the task?'], ['physical', 'Physical demand: how physically demanding was the task?'], ['temporal', 'Temporal demand: how hurried or rushed was the pace?'], ['performance', 'Performance: how successful were you? (left = perfect)'], ['effort', 'Effort: how hard did you have to work?'], ['frustration', 'Frustration: how insecure, irritated or stressed were you?']];
+/* Short form: UMUX-LITE (2 items, 1-7) for usability + Single Ease Question (1-7) for task ease */
+const UX_Q = [
+  ['umux1', "This system's capabilities meet my requirements.", 'strongly disagree', 'strongly agree'],
+  ['umux2', 'This system is easy to use.', 'strongly disagree', 'strongly agree'],
+  ['ease', 'Overall, how difficult or easy was this task?', 'very difficult', 'very easy']
+];
 const ROUTE_Q = [
   ['stairs', 'How many stairs were on the route you took?', ['0', '1–10', 'More than 10', "Don't know"]],
   ['steep', 'Did your route include a steep slope?', ['Yes', 'No', "Don't know"]],
@@ -791,10 +796,11 @@ $('#btnStCancel').onclick = () => $('#dlgStudy').close();
 $('#btnStGo').onclick = () => {
   const pid = $('#stPid').value.trim().toUpperCase();
   if (!/^P\d+$/.test(pid)) { toast('Use a code like P07.'); return; }
-  if (!$('#stConsent').checked) { toast('Collect the signed consent form first.'); return; }
-  if (STUDY_ROWS.some(r => r.pid === pid)) { toast(pid + ' already has data — use the next code.'); return; }
+  if (!$('#stConsent').checked) { toast('Please complete the consent form first.'); return; }
+  const doneTasks = STUDY_ROWS.filter(r => r.pid === pid).length;   // 1 = page was reloaded after task 1, continue with task 2
+  if (doneTasks >= 2) { toast(pid + ' already has data — use the next code.'); return; }
   const order = (pidNum(pid) - 1) % 4;
-  study = { pid, order, tasks: ORDERS[order], i: 0 };
+  study = { pid, order, tasks: ORDERS[order], i: doneTasks };
   S.pid = pid; S.source = 'sim'; saveSettings();
   practicedFor = null;
   EDGES.forEach(e => e.blocked = false); if (blockedLayer) blockedLayer.clearLayers();
@@ -803,6 +809,7 @@ $('#btnStGo').onclick = () => {
   runTask();
 };
 function runTask() {
+  EDGES.forEach(e => e.blocked = false); if (blockedLayer) blockedLayer.clearLayers();   // task 1 must not affect task 2
   const [cond, sc] = study.tasks[study.i];
   S.mode = cond; saveSettings(); applyModeUI();
   $('#h-task').textContent = `Task ${study.i + 1} of 2`;
@@ -828,10 +835,8 @@ function studyOnArrive() { if (study && rec) Object.assign(rec, { tArrive: Date.
 function renderQuest() {
   const btns = (key, opts) => `<div class="opts" data-q="${key}">${opts.map(o => `<button>${o}</button>`).join('')}</div>`;
   $('#questRoute').innerHTML = ROUTE_Q.map(([k, q, o]) => `<div class="q"><p>${q}</p>${btns(k, o)}</div>`).join('');
-  $('#questSUS').innerHTML = SUS_ITEMS.map((q, i) => `<div class="q"><p>${i + 1}. ${q}</p><div class="opts scale5" data-q="sus${i + 1}">${[1, 2, 3, 4, 5].map(n => `<button>${n}</button>`).join('')}</div></div>`).join('');
-  $('#questTLX').innerHTML = TLX_ITEMS.map(([k, q]) => `<div class="q"><p>${q}</p><input type="range" min="0" max="100" step="5" value="50" data-tlx="${k}" aria-label="${q}"><div class="scale-labels"><span>very low</span><span id="v-${k}">50</span><span>very high</span></div></div>`).join('');
+  $('#questUX').innerHTML = UX_Q.map(([k, q, lo, hi]) => `<div class="q"><p>${q}</p><div class="opts scale7" data-q="${k}">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button>${n}</button>`).join('')}</div><div class="scale-labels"><span>1 · ${lo}</span><span>7 · ${hi}</span></div></div>`).join('');
   $$('#s-quest .opts').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => { g.dataset.v = b.textContent; g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }));
-  $$('#s-quest [data-tlx]').forEach(r => { r.dataset.touched = ''; r.oninput = () => { $('#v-' + r.dataset.tlx).textContent = r.value; r.dataset.touched = '1'; }; });
   document.querySelector('main').scrollTop = 0;
 }
 $('#btnQuestSave').onclick = () => {
@@ -846,8 +851,7 @@ $('#btnQuestSave').onclick = () => {
     fit: (rec.stairs === 0 && (!req.steep || rec.maxSlope <= STEEP)) ? 'Yes' : 'No'
   };
   let correct = 0; ROUTE_Q.forEach(([k]) => { rec['q_' + k] = a(k); if (a(k) === truth[k]) correct++; });
-  let sus = 0; for (let i = 1; i <= 10; i++) { const v = +a('sus' + i); rec['sus' + i] = v; sus += i % 2 ? v - 1 : 5 - v; }
-  const tlx = {}; $$('#s-quest [data-tlx]').forEach(r => tlx[r.dataset.tlx] = +r.value);
+  const u1 = +a('umux1'), u2 = +a('umux2');
   const row = {
     pid: rec.pid, order: rec.order, task: rec.task, condition: rec.condition, scenario: rec.scenario, prefs_selected: rec.prefs ?? '',
     route_kind: rec.routeKind, route_m: rec.routeM, route_stairs: rec.stairs, route_max_slope: rec.maxSlope, route_loud_segments: rec.loud,
@@ -855,16 +859,15 @@ $('#btnQuestSave').onclick = () => {
     decision_s: rec.tStart && rec.tCompare ? ((rec.tStart - rec.tCompare) / 1000).toFixed(1) : '',
     task_s: rec.tArrive ? ((rec.tArrive - rec.tBegin - (rec.practiceMs || 0)) / 1000).toFixed(1) : '',
     practice_s: rec.practiceMs ? (rec.practiceMs / 1000).toFixed(1) : '',
-    off_route: rec.offRoute, cues: rec.cues, missed_turns: rec.missed, haptic_output: rec.condition === 'aware' ? (band ? (S.phoneToo ? 'band+phone' : 'band') : 'phone') : 'none',
+    off_route: rec.offRoute, cues: rec.cues, missed_turns: rec.missed, haptic_output: rec.condition === 'aware' ? (band ? (S.phoneToo ? 'band+phone' : 'band') : (S.vib && VIB_OK && navigator.maxTouchPoints > 0 ? 'phone' : 'none')) : 'none',
     q_stairs: rec.q_stairs, q_steep: rec.q_steep, q_loud: rec.q_loud, q_fit: rec.q_fit, understanding_correct_of_4: correct,
     confidence_1_7: rec.conf ?? '', suited: rec.suit ?? '',
-    sus_score: (sus * 2.5).toFixed(1), ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['sus' + (i + 1), rec['sus' + (i + 1)]])),
-    tlx_raw_mean: (Object.values(tlx).reduce((x, y) => x + y, 0) / 6).toFixed(1), ...Object.fromEntries(Object.entries(tlx).map(([k, v]) => ['tlx_' + k, v])),
+    umux_lite_0_100: ((u1 + u2 - 2) / 12 * 100).toFixed(1), umux1: u1, umux2: u2, ease_1_7: +a('ease'),
     timestamp: new Date().toISOString()
   };
   STUDY_ROWS.push(row);
   try { localStorage.setItem('cr-study', JSON.stringify(STUDY_ROWS)); } catch (e) {}
-  log('task-saved', `${row.condition} ${row.scenario}; correct=${correct}/4; SUS=${row.sus_score}; TLX=${row.tlx_raw_mean}`);
+  log('task-saved', `${row.condition} ${row.scenario}; correct=${correct}/4; UMUX-LITE=${row.umux_lite_0_100}; ease=${row.ease_1_7}`);
   rec = null; study.i++;
   if (study.i < study.tasks.length) { runTask(); return; }
   $('#doneSummary').textContent = `${study.pid} · both tasks saved · ${STUDY_ROWS.length} rows on this phone`;
@@ -915,6 +918,7 @@ function startNav(opt) {
   r.turns.forEach(t => { t.fired = false; t.missed = false; });
   nav = { route: r, label: opt.label, kind: opt.kind, start: Date.now(), along: 0, simAlong: 0, speed: 3, paused: false,
           offRoute: false, offStreak: 0, offCount: 0, cues: 0, missed: 0, driftUntil: 0, watch: null, timer: null, done: false };
+  $('#instr').classList.remove('off');
   show('nav');
   drawRoutes(r);
   $('#simCtl').hidden = S.source !== 'sim';
