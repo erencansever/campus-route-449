@@ -21,8 +21,10 @@ MEASURES = [  # column, label, higher_is_better
     ("umux_lite_0_100", "UMUX-LITE (0–100)", True),
     ("ease_1_7", "Task ease, SEQ (1–7)", True),
     ("decision_s", "Decision time (s)", False),
-    ("route_fits_persona", "Chosen route fits persona (0/1)", True),
+    ("task_s", "Task time (s)", False),
 ]
+# route_fits_persona is 0 in the baseline by construction (shortest route only),
+# so it is reported descriptively below and not tested.
 
 def rank_biserial(d):
     d = d[d != 0]
@@ -64,6 +66,9 @@ def main():
     with open(out / "summary.md", "w") as f:
         f.write(f"Participants with both conditions: n = {n}\n\n")
         f.write(res.round(3).to_markdown(index=False))
+        fits = df.groupby("condition")["route_fits_persona"].mean()
+        f.write(f"\n\nChosen route fits persona (descriptive, baseline is 0 by construction): baseline {fits.get('baseline', float('nan')):.2f}, barrier-aware {fits.get('aware', float('nan')):.2f}")
+        f.write("\n\nNote: task time includes the simulated walk, and barrier-aware routes are longer, so it is not a pure measure of interface effort.")
         f.write("\n\nOrder check (mean understanding by task position):\n\n")
         f.write(df.groupby(["task", "condition"])["understanding_correct_of_4"].mean().round(2).to_frame().to_markdown())
     print(open(out / "summary.md").read())

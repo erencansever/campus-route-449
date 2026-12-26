@@ -3,7 +3,7 @@
 ## Parts
 | Part | Qty |
 |---|---|
-| ESP32 DevKit (ESP32-WROOM-32) | 1 |
+| ESP32 DevKit (ESP32-WROOM-32; NodeMCU-32S / ESP32-S works unchanged) | 1 |
 | Vibration motor module with on-board driver (VCC / GND / IN) | 2 |
 | Female–female jumper wires | ~6 |
 | USB power bank + cable | 1 |
